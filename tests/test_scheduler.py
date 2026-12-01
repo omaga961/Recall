@@ -3,10 +3,13 @@
 The scheduler is a pure function, so every test is just: state in → state out.
 """
 
+import ast
 import dataclasses
 import random
+import sys
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -195,6 +198,21 @@ def test_grade_from_name_rejects_unknown(bad):
 
 def test_sm2_quality_values():
     assert [g.value for g in Grade] == [2, 3, 4, 5]
+
+
+# --- Architecture: the scheduler stays framework-free ---------------------------------------
+
+
+def test_scheduler_imports_only_the_standard_library():
+    source = Path(__file__).parent.parent / "app" / "scheduler.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    assert imported <= sys.stdlib_module_names, imported - sys.stdlib_module_names
 
 
 # --- Property test: invariants hold for any sequence of grades -------------------------------
