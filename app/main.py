@@ -1,17 +1,37 @@
-"""Creates the FastAPI application.
+"""Creates the FastAPI application: logging, middleware, error handling, static files, routes."""
 
-So far: the connection-pool lifespan and the health endpoint. Middleware, routers and
-templates arrive in later phases (see IMPLEMENTATION_PLAN.md §13).
-"""
-
+import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
 
 from app.config import settings
 from app.db import database_is_up, pool
+from app.errors import register_error_handlers
+from app.middleware import (
+    BodySizeLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.templating import render
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def configure_logging() -> None:
+    # One line per event on stdout; Render collects stdout as the app's logs. basicConfig is a
+    # no-op if logging is already configured (e.g. by pytest), which is what we want in tests.
+    logging.basicConfig(
+        level=settings.log_level,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        stream=sys.stdout,
+    )
 
 
 @asynccontextmanager
@@ -26,16 +46,20 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    # Interactive API docs are a development aid; in production they would only advertise
-    # the attack surface, so they are switched off.
-    docs_enabled = not settings.is_production
+    configure_logging()
+    # No interactive API docs: the JSON API exists only for our own JavaScript, and in
+    # production the docs would just advertise the attack surface.
     app = FastAPI(
-        title="Recall",
-        lifespan=lifespan,
-        docs_url="/docs" if docs_enabled else None,
-        redoc_url=None,
-        openapi_url="/openapi.json" if docs_enabled else None,
+        title="Recall", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
+
+    # add_middleware wraps what is already there, so the LAST one added runs FIRST.
+    app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
+
+    register_error_handlers(app)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/healthz")
     def healthz(db_ok: bool = Depends(database_is_up)) -> JSONResponse:
@@ -43,6 +67,11 @@ def create_app() -> FastAPI:
         if not db_ok:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ok"})
+
+    @app.get("/")
+    def landing(request: Request) -> Response:
+        # From P5, logged-in visitors are redirected to the dashboard instead.
+        return render(request, "landing.html")
 
     return app
 
