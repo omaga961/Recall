@@ -1,6 +1,8 @@
 """Card queries. Cards have no user_id column of their own: ownership is proven by joining to
 decks and filtering on decks.user_id, in every query, including the writes."""
 
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from psycopg import Connection
@@ -133,3 +135,125 @@ def delete(conn: Connection, card_id: int, user_id: int) -> int | None:
         (card_id, user_id),
     ).fetchone()
     return row["deck_id"] if row else None
+
+
+# ---- Studying ---------------------------------------------------------------------------------
+
+
+def due_for_review(
+    conn: Connection, deck_id: int, user_id: int, today: date
+) -> list[dict[str, Any]]:
+    """Cards already studied that are due on or before the user's today, oldest due first.
+    (`<=`, not `<`: a card due today is due now.)"""
+    return conn.execute(
+        """
+        SELECT c.id, c.version, c.front, c.back, c.hint,
+               c.ease, c.interval_days, c.repetitions, c.lapses, c.due_on
+        FROM cards c JOIN decks d ON d.id = c.deck_id
+        WHERE c.deck_id = %(deck_id)s AND d.user_id = %(user_id)s
+          AND c.due_on <= %(today)s
+        ORDER BY c.due_on, c.id
+        """,
+        {"deck_id": deck_id, "user_id": user_id, "today": today},
+    ).fetchall()
+
+
+def new_for_study(
+    conn: Connection, deck_id: int, user_id: int, daily_limit: int, today: date
+) -> list[dict[str, Any]]:
+    """Never-studied cards (due_on IS NULL), oldest first, up to what's left of the user's
+    daily allowance of new cards.
+
+    The allowance is per user across ALL decks (D3): the subquery counts first-ever reviews
+    made today in any of this user's decks. GREATEST(0, …) keeps LIMIT from going negative
+    if the user lowered their limit after studying.
+    """
+    return conn.execute(
+        """
+        SELECT c.id, c.version, c.front, c.back, c.hint,
+               c.ease, c.interval_days, c.repetitions, c.lapses, c.due_on
+        FROM cards c JOIN decks d ON d.id = c.deck_id
+        WHERE c.deck_id = %(deck_id)s AND d.user_id = %(user_id)s
+          AND c.due_on IS NULL
+        ORDER BY c.created_at, c.id
+        LIMIT GREATEST(0, %(daily_limit)s - (
+            SELECT count(*)
+            FROM reviews r
+            JOIN cards rc ON rc.id = r.card_id
+            JOIN decks rd ON rd.id = rc.deck_id
+            WHERE rd.user_id = %(user_id)s AND r.was_new AND r.local_date = %(today)s
+        ))
+        """,
+        {"deck_id": deck_id, "user_id": user_id, "daily_limit": daily_limit, "today": today},
+    ).fetchall()
+
+
+def next_due_on(conn: Connection, deck_id: int, user_id: int, today: date) -> date | None:
+    """The earliest future due date in the deck, for "Next card due in 3 days"."""
+    row = conn.execute(
+        """
+        SELECT min(c.due_on) AS next_due
+        FROM cards c JOIN decks d ON d.id = c.deck_id
+        WHERE c.deck_id = %s AND d.user_id = %s AND c.due_on > %s
+        """,
+        (deck_id, user_id, today),
+    ).fetchone()
+    return row["next_due"]
+
+
+def lock_for_review(conn: Connection, card_id: int, user_id: int) -> dict[str, Any] | None:
+    """Load a card the user owns and LOCK its row until the transaction ends.
+
+    FOR UPDATE makes a second request for the same card (a double-click, another tab) wait
+    here until the first one commits. It then reads the bumped version and gets a 409,
+    instead of both requests reviewing the same old state.
+    """
+    if not 0 < card_id <= MAX_ID:
+        return None
+    return conn.execute(
+        """
+        SELECT c.id, c.version, c.ease, c.interval_days, c.repetitions, c.lapses, c.due_on,
+               u.timezone
+        FROM cards c
+        JOIN decks d ON d.id = c.deck_id
+        JOIN users u ON u.id = d.user_id
+        WHERE c.id = %s AND d.user_id = %s
+        FOR UPDATE OF c
+        """,
+        (card_id, user_id),
+    ).fetchone()
+
+
+def apply_review(
+    conn: Connection,
+    card_id: int,
+    expected_version: int,
+    *,
+    ease: Decimal,
+    interval_days: int,
+    repetitions: int,
+    lapses: int,
+    due_on: date,
+    now: datetime,
+) -> dict[str, Any] | None:
+    """Save the scheduler's result and bump the version. The `version = expected` condition
+    is a second guard (optimistic locking): if anything changed the row, nothing is updated."""
+    return conn.execute(
+        """
+        UPDATE cards
+        SET ease = %(ease)s, interval_days = %(interval_days)s, repetitions = %(repetitions)s,
+            lapses = %(lapses)s, due_on = %(due_on)s, version = version + 1, updated_at = %(now)s
+        WHERE id = %(card_id)s AND version = %(expected_version)s
+        RETURNING id, version, ease, interval_days, repetitions, lapses, due_on
+        """,
+        {
+            "card_id": card_id,
+            "expected_version": expected_version,
+            "ease": ease,
+            "interval_days": interval_days,
+            "repetitions": repetitions,
+            "lapses": lapses,
+            "due_on": due_on,
+            "now": now,
+        },
+    ).fetchone()

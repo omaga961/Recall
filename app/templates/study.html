@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Study · {{ deck.name }} · Recall{% endblock %}
+{% block content %}
+{#- The page is a shell: study.js loads the queue from /api/decks/{id}/queue and runs the whole
+    session without reloading. Everything the user wrote is inserted with textContent. #}
+<div class="study" id="study" data-deck-id="{{ deck.id }}">
+  <div class="study-bar">
+    <a href="/decks/{{ deck.id }}">← {{ deck.name }}</a>
+    <span class="study-left" id="study-left" aria-live="polite"></span>
+  </div>
+
+  <p class="study-status" id="study-status" role="status" aria-live="polite">Loading cards…</p>
+
+  <section class="study-card panel" id="study-card" hidden aria-label="Flashcard">
+    <p class="study-front card-text" id="study-front"></p>
+    <p class="study-hint muted card-text" id="study-hint" hidden></p>
+    <hr class="study-divider" id="study-divider" hidden>
+    {#- Always in the page and empty until revealed: screen readers announce text that appears
+        inside a live region, but not a region that was hidden and then shown. #}
+    <p class="study-back card-text" id="study-back" aria-live="polite"></p>
+  </section>
+
+  <div class="study-actions" id="study-actions" hidden>
+    <button type="button" class="btn btn-primary study-reveal" id="study-reveal">Show answer <kbd>Space</kbd></button>
+    <div class="grade-buttons" id="grade-buttons" hidden>
+      <button type="button" class="btn grade" data-grade="again" data-key="1"></button>
+      <button type="button" class="btn grade" data-grade="hard" data-key="2"></button>
+      <button type="button" class="btn grade grade-good" data-grade="good" data-key="3"></button>
+      <button type="button" class="btn grade" data-grade="easy" data-key="4"></button>
+    </div>
+    <p class="muted study-keys">Space = show · 1–4 = grade</p>
+  </div>
+
+  <div class="study-error" id="study-error" hidden>
+    <button type="button" class="btn" id="study-retry">Try again</button>
+  </div>
+
+  <section class="study-summary panel" id="study-summary" hidden aria-labelledby="summary-title" tabindex="-1">
+    <h1 id="summary-title"></h1>
+    <p id="summary-text"></p>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="/dashboard">Back to dashboard</a>
+      <a class="btn btn-ghost" href="/decks/{{ deck.id }}">Back to deck</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/study.js" defer></script>{% endblock %}

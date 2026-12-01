@@ -333,6 +333,60 @@ textarea { resize: vertical; }
 .schedule-grid dd { margin: 0; font-weight: 600; }
 .delete-card { margin-top: var(--space-4); }
 
+/* ---- Study ----------------------------------------------------------------------------------- */
+
+.study { max-width: 40rem; margin-inline: auto; }
+.study-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-small);
+  margin-bottom: var(--space-4);
+  font-weight: 600;
+}
+.study-left { color: var(--muted); white-space: nowrap; }
+.study-status { text-align: center; color: var(--muted); min-height: 1.5em; }
+
+/* The card is the hero: big, centred, nothing competing with it. */
+.study-card {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.study-front { font-size: 1.4rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.study-hint { margin: var(--space-3) 0 0; }
+.study-divider { border: 0; border-top: 1px solid var(--border); margin: var(--space-5) 0; }
+.study-back { font-size: 1.25rem; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
+
+.study-actions { margin-top: var(--space-4); text-align: center; }
+.study-reveal { width: 100%; }
+kbd {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.8;
+}
+
+/* Phones: 2×2 grid; wider screens: one row of four. */
+.grade-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
+.grade-good { border-color: var(--accent); }
+.study-keys { margin: var(--space-3) 0 0; font-size: 0.875rem; }
+.study-error { text-align: center; margin-top: var(--space-3); }
+.study-summary { text-align: center; margin-top: var(--space-4); }
+.study-summary .form-actions { justify-content: center; }
+
+@media (min-width: 30rem) {
+  .grade-buttons { grid-template-columns: repeat(4, 1fr); }
+}
+
 /* ---- Landing --------------------------------------------------------------------------------- */
 
 .hero { padding-block: var(--space-6) var(--space-5); max-width: 40rem; }

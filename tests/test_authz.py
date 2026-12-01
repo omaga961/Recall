@@ -76,7 +76,7 @@ def test_repo_get_ignores_other_users_decks(two_users, conn):
     assert decks.get_with_counts(conn, deck, bob_id, date(2026, 12, 1)) is None
 
 
-# --- Cards ----------------------------------------------------------------------------------------
+# --- Cards ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -128,3 +128,40 @@ def test_repo_card_functions_refuse_other_users(alices_card, conn):
     assert cards.delete(conn, card, bob_id) is None
     assert cards.count_in_deck(conn, deck, bob_id, None) == 0
     assert cards.list_page(conn, deck, bob_id, None, 1) == []
+
+
+# --- Studying: queue and review -----------------------------------------------------
+
+
+def test_bob_cannot_load_alices_queue_or_study_page(alices_card):
+    _, bob, deck, _ = alices_card
+    assert bob.get(f"/api/decks/{deck}/queue").status_code == 404
+    assert bob.get(f"/decks/{deck}/study").status_code == 404
+
+
+def test_bob_cannot_review_alices_card(alices_card, conn):
+    from tests.helpers import csrf_token
+
+    _, bob, _, card = alices_card
+    response = bob.post(
+        f"/api/cards/{card}/review",
+        json={"grade": "easy", "card_version": 1},
+        headers={"X-CSRF-Token": csrf_token(bob, "/dashboard")},
+    )
+    assert response.status_code == 404
+    assert conn.execute("SELECT count(*) AS n FROM reviews").fetchone()["n"] == 0
+    assert (
+        conn.execute("SELECT version FROM cards WHERE id = %s", (card,)).fetchone()["version"] == 1
+    )
+
+
+def test_repo_study_functions_refuse_other_users(alices_card, conn):
+    from datetime import date
+
+    from app.repo import cards
+
+    _, _, deck, card = alices_card
+    bob_id = user_id(conn, "bob@example.com")
+    assert cards.lock_for_review(conn, card, bob_id) is None
+    assert cards.new_for_study(conn, deck, bob_id, 20, date(2026, 12, 1)) == []
+    assert cards.due_for_review(conn, deck, bob_id, date(2030, 1, 1)) == []

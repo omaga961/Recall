@@ -63,3 +63,13 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Planted-bug check** (7 bugs): no LIKE escaping (5 tests fail); editing resets the schedule (1); `user_id` dropped from update (1) and from create (1); no CRLF normalisation (1); no clamp to the last page (1). All caught.
 - **Tooling note:** Git Bash rewrites backslashes in arguments passed to Windows programs, so sed and argv-based mutations silently failed to apply. A small Python mutator that checks the match count (`mutate.py` in the scratchpad) now reports "NOT APPLIED" instead of giving a false all-clear.
 - **Query budget:** the deck page with a search and page 2 runs exactly 4 queries (user, deck with counts, matching count, page of cards).
+
+## P8 · Study session (F4): queue and review API, study.js
+- **Author:** Claude.
+- **Planted-bug check** (9 bugs):
+  - Caught: `<` instead of `<=` in the queue (3 tests fail); review date ignoring the time zone (1); a new-card limit counted per deck instead of per user (1); `was_new` never set (4); fake previews (1); no user filter on the review lock (11).
+  - **No row lock** survived the rollback-based tests, which can't show locking. Fixed with a real two-connection test on committed data: tab 1 holds the lock, and tab 2 hits `lock_timeout` instead of reading the stale row.
+  - **No explicit version check** survived as an *equivalent* mutant, because `UPDATE … WHERE version = expected` still produces the 409. The reverse mutation also survives. Both guards are kept as defence in depth.
+- **Caught during review:** the answer region was `aria-live` but hidden and then shown, which many screen readers don't announce. It's now always present and empty until reveal.
+- **Measured:** EXPLAIN before and after 0004 (DECISIONS D-IDX): 52.8 ms with a sequential scan vs 1.6 ms with an index scan, on 200k cards.
+- **Not verified automatically:** `study.js` was syntax-checked with `node --check` and reviewed by reading, but not run in a real browser. A test guards against `innerHTML`. Driving the real UI (keyboard flow, retry, summary) is in scope for P16's accessibility and phone pass; the owner should also try a session by hand.
