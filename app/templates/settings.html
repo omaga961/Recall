@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field with context %}
+{% block title %}Settings · Recall{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="muted">Logged in as <strong>{{ user.email }}</strong>. AI generations used today: {{ ai_used }} / {{ ai_quota }}</p>
+
+<section class="panel settings-section" aria-labelledby="prefs-title">
+  <h2 id="prefs-title">Study preferences</h2>
+  <form method="post" action="/settings" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    <input type="hidden" name="action" value="preferences">
+    <div class="field{% if errors.timezone %} has-error{% endif %}">
+      <label for="f-timezone">Time zone</label>
+      <p class="field-hint" id="f-timezone-hint">Decides when your day starts and cards become due.</p>
+      <select id="f-timezone" name="timezone"
+              aria-describedby="f-timezone-hint{% if errors.timezone %} f-timezone-error{% endif %}"
+              {%- if errors.timezone %} aria-invalid="true"{% endif %}>
+        {% for tz in timezones %}
+          <option value="{{ tz }}"{% if tz == values.timezone %} selected{% endif %}>{{ tz }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.timezone %}<p class="field-error" id="f-timezone-error">{{ errors.timezone }}</p>{% endif %}
+    </div>
+    {{ field("new_cards_per_day", "New cards per day", values.new_cards_per_day, errors.new_cards_per_day,
+             type="number", min=0, max=100, step=1, inputmode="numeric", required=True,
+             hint="How many never-studied cards to introduce each day, across all decks (0–100).") }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Save preferences</button></div>
+  </form>
+</section>
+
+<section class="panel settings-section" aria-labelledby="password-title">
+  <h2 id="password-title">Change password</h2>
+  <form method="post" action="/settings" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    <input type="hidden" name="action" value="password">
+    {{ field("current_password", "Current password", "", errors.current_password, type="password",
+             autocomplete="current-password", required=True) }}
+    {{ field("new_password", "New password", "", errors.new_password, type="password",
+             autocomplete="new-password", required=True, hint="10 to 128 characters.") }}
+    {{ field("new_password_confirm", "Confirm new password", "", errors.new_password_confirm,
+             type="password", autocomplete="new-password", required=True) }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Change password</button></div>
+  </form>
+</section>
+
+<details class="panel settings-section danger-zone"{% if section == "delete" %} open{% endif %}>
+  <summary>Delete account</summary>
+  <form method="post" action="/settings" class="stack">
+    {{ csrf_field() }}
+    <input type="hidden" name="action" value="delete_account">
+    <p>This permanently deletes your account, every deck and card, and all review history. It can't be undone.</p>
+    {{ field("confirm_email", "Type your email address to confirm", "", errors.confirm_email,
+             type="email", autocomplete="off", required=True) }}
+    <div class="form-actions"><button type="submit" class="btn btn-danger">Delete my account</button></div>
+  </form>
+</details>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

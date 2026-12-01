@@ -22,7 +22,11 @@
 <section class="panel add-card" id="add-card" aria-labelledby="add-card-title">
   <div class="page-head">
     <h2 id="add-card-title">Add a card</h2>
-    <a class="btn btn-small" href="/decks/{{ deck.id }}/generate">Generate cards from notes (AI)</a>
+    <div class="form-actions">
+      <a class="btn btn-small" href="/decks/{{ deck.id }}/generate">Generate cards from notes (AI)</a>
+      <a class="btn btn-small btn-ghost" href="/decks/{{ deck.id }}/import">Import CSV</a>
+      <a class="btn btn-small btn-ghost" href="/decks/{{ deck.id }}/export.csv" download>Export CSV</a>
+    </div>
   </div>
   <form method="post" action="/decks/{{ deck.id }}/cards" class="stack card-form" data-disable-on-submit>
     {{ csrf_field() }}

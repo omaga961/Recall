@@ -99,3 +99,11 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
   4. The spec's exact "unavailable — you can still add cards by hand" wording is now used.
 - **Planted-bug check** (10 bugs, all caught): no retry on bad output (2 tests fail); no quota check (4); no quota row lock (1, via the interleaved test); counting only `ok` generations (2); extra keys passed through (1); no 20-card cap (2); a UTC day instead of the local day (1); the notes delimiter not neutralised (1); save truncating instead of revalidating (1); a missing key crashing (1).
 - **Not yet done:** nothing has been sent to the real model; no `LLM_API_KEY` is configured. P12 runs the eval against the real API, with the owner's key and consent.
+
+## P13 · CSV import/export (F8) and settings (F9)
+- **Author:** Claude. The CSV parser was test-first as the spec requires: `f806551` red (`ModuleNotFoundError`), `54acd59` green (27/27 on the first run).
+- **Planted-bug check** (10 bugs, all caught on the first run): no CSV-injection defusing (2 tests fail); BOM not stripped (3); partial import on bad rows (2); duplicates imported (1); no 1 MB limit (1); any extension accepted (1); no row limit (1); a password change without the current password (1); deleting an account without the email (1); a fake time zone accepted (1).
+- **Caught during review:**
+  - Starlette spools uploads over 1 MB to a temp file on disk, which conflicts with §15. Fixed by raising the spool limit to the 2 MB body cap.
+  - **An f-string SQL query in a test, for the third time.** This time the fix is structural: `test_no_string_sql.py` scans the whole codebase (and has a self-test proving it catches f-string and `+` SQL).
+- **Owner note:** with F8 and F9 done, every Must and Should feature is built. What remains is the real-model eval (P12, needs a key) and Week 4: deploy, attack day, quality pass, ops, docs.

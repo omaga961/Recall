@@ -165,3 +165,28 @@ def test_repo_study_functions_refuse_other_users(alices_card, conn):
     assert cards.lock_for_review(conn, card, bob_id) is None
     assert cards.new_for_study(conn, deck, bob_id, 20, date(2026, 12, 1)) == []
     assert cards.due_for_review(conn, deck, bob_id, date(2030, 1, 1)) == []
+
+
+# --- CSV and AI generation ---------------------------------------------------------------------
+
+
+def test_bob_cannot_export_import_or_generate_into_alices_deck(alices_card, conn):
+    from tests.helpers import csrf_token
+
+    _, bob, deck, _ = alices_card
+    assert bob.get(f"/decks/{deck}/export.csv").status_code == 404
+    assert bob.get(f"/decks/{deck}/import").status_code == 404
+    token = csrf_token(bob, "/dashboard")
+    imported = bob.post(
+        f"/decks/{deck}/import",
+        data={"csrf_token": token},
+        files={"file": ("x.csv", b"front,back\nspam,spam\n", "text/csv")},
+    )
+    assert imported.status_code == 404
+    assert bob.get(f"/decks/{deck}/generate").status_code == 404
+    saved = bob.post(
+        f"/decks/{deck}/generate/save",
+        data={"csrf_token": token, "front": "spam", "back": "spam", "keep": "0"},
+    )
+    assert saved.status_code == 404
+    assert conn.execute("SELECT count(*) AS n FROM cards").fetchone()["n"] == 1
