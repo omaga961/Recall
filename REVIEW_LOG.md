@@ -73,3 +73,10 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Caught during review:** the answer region was `aria-live` but hidden and then shown, which many screen readers don't announce. It's now always present and empty until reveal.
 - **Measured:** EXPLAIN before and after 0004 (DECISIONS D-IDX): 52.8 ms with a sequential scan vs 1.6 ms with an index scan, on 200k cards.
 - **Not verified automatically:** `study.js` was syntax-checked with `node --check` and reviewed by reading, but not run in a real browser. A test guards against `innerHTML`. Driving the real UI (keyboard flow, retry, summary) is in scope for P16's accessibility and phone pass; the owner should also try a session by hand.
+
+## P9 · Dashboard and stats (F5)
+- **Author:** Claude.
+- **Planted-bug check** (8 bugs, all caught on the first run): no zero-filling (5 tests fail); retention including new cards (1); an off-by-one 30-day window (1); hardest cards sorted ascending (1); the chart counting every user's reviews (1); the new tile ignoring the daily limit (1); no 20-review minimum for retention (8); `<` instead of `<=` in the due tile (1).
+- **Query budget:** the dashboard runs exactly 5 queries (user, one `FILTER` summary for every tile plus retention, streak dates, hardest cards, decks), proven with `CountingConnection`.
+- **Caught during review:** a template line choosing between two identical strings (`"day streak" if … else "day streak"`) was simplified. A P5 test that looked for the email on the old placeholder dashboard was updated.
+- **Not verified automatically:** `dashboard.js` passed `node --check` and was reviewed by reading. Rendering in a real browser is part of P16.

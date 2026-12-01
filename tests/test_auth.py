@@ -31,7 +31,9 @@ def test_register_creates_account_logs_in_and_redirects(client, conn):
     assert row["timezone"] == "Asia/Beirut"
     assert row["password_hash"].startswith("$argon2id$")
     assert PASSWORD not in row["password_hash"]
-    assert "sara@example.com" in client.get("/dashboard").text
+    dashboard = client.get("/dashboard", follow_redirects=False)
+    assert dashboard.status_code == 200  # logged in straight after registering
+    assert "due today" in dashboard.text
 
 
 def test_duplicate_email_in_a_different_case_is_rejected(client, make_client, conn):

@@ -87,3 +87,11 @@ def make_card(conn, deck_id: int, front: str = "Q", back: str = "A", due_on=None
         "INSERT INTO cards (deck_id, front, back, due_on) VALUES (%s, %s, %s, %s) RETURNING id",
         (deck_id, front, back, due_on),
     ).fetchone()["id"]
+
+
+def make_review(conn, card_id: int, local_date, grade: str = "good", was_new: bool = False) -> None:
+    conn.execute(
+        "INSERT INTO reviews (card_id, grade, was_new, ease_after, interval_after, local_date)"
+        " VALUES (%s, %s, %s, 2.5, 1, %s)",
+        (card_id, grade, was_new, local_date),
+    )
