@@ -116,3 +116,16 @@ Each entry records the options considered and why one was chosen. Numbering foll
 ## D2 (implementation) · The quota, race-free
 - In one short transaction: lock the user's row (`SELECT … FOR UPDATE`) → count this user's `ai_generations` inside their **local** day (`local_day_bounds_utc`) → refuse with 429 at the quota → insert a row with status `error` → **commit**, then call the model. That row is updated to `ok` / `invalid_output` and committed again with the token counts.
 - **Proof:** an interleaved two-connection test shows a second tab blocks while the first holds the lock; a sequential test shows the second tab is refused once the first has taken the last slot.
+
+## D22–D23 · CSV import and export
+- **Export:** UTF-8 with a byte-order mark (so Excel shows accents, Arabic and emoji correctly), the header `front,back,hint`, `\r\n` line endings, and quotes only where needed (the `csv` module). A cell starting with `= + - @ TAB CR` gets a leading `'`, so a spreadsheet shows it as text instead of running it as a formula (CSV injection).
+- **Import:** `.csv` extension; ≤ 1 MB (read at most 1 MB + 1 byte, then 413); `utf-8-sig` decoding (anything else, including a renamed `.exe` → "isn't UTF-8 text"); a header with `front` and `back` (any case, any order, extra columns ignored, `hint` optional); ≤ 1,000 cards; blank lines skipped.
+- **All or nothing:** every row is validated first. Any problem → nothing is saved and every problem is listed as "Row N: …", where **N counts the header as row 1**, matching what a spreadsheet shows (D23). Otherwise everything is inserted in one transaction, skipping fronts already in the deck or earlier in the file (ignoring case).
+- **Known limitation:** a card whose text really does start with `=` is exported as `'=…`, and re-importing keeps the apostrophe. The round-trip test uses cards that don't start with formula characters.
+- **Uploads never touch the disk:** Starlette spills multipart files over 1 MB into a temporary file. `MultiPartParser.spool_max_size` is set to the 2 MB request limit, so every accepted upload stays in memory and is only parsed as text.
+
+## D25 · Settings: one page, three forms
+- `/settings` POST carries a hidden `action`: `preferences` (time zone checked against the real IANA list; new cards per day 0–100), `password` (current password required, F1 rules, new session afterwards), `delete_account` (type the email to confirm → cascade-delete everything → logged out).
+
+## D-SQL · A test enforces "no SQL built from strings"
+- `tests/test_no_string_sql.py` parses every Python file in the project and fails if any `execute(...)` call gets SQL built with an f-string, `%` or `+`. It was added after the same mistake (an f-string table name in a test) was caught by hand three times (P6, P7, P13), so the rule no longer depends on remembering it.

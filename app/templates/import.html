@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Import cards · {{ deck.name }} · Recall{% endblock %}
+{% block content %}
+<p><a href="/decks/{{ deck.id }}">← {{ deck.name }}</a></p>
+<h1>Import cards from CSV</h1>
+
+{% if errors %}
+  <div class="alert alert-error" role="alert">
+    <p><strong>Nothing was imported.</strong> Fix these problems and upload the file again:</p>
+    <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+    {% if hidden_errors %}<p>…and {{ hidden_errors }} more.</p>{% endif %}
+  </div>
+{% endif %}
+
+<form method="post" action="/decks/{{ deck.id }}/import" enctype="multipart/form-data"
+      class="stack panel import-form" data-disable-on-submit>
+  {{ csrf_field() }}
+  <div class="field">
+    <label for="f-file">CSV file</label>
+    <p class="field-hint" id="f-file-hint">UTF-8, at most 1 MB and 1,000 cards. The first row must be a header with <code>front</code> and <code>back</code> columns; <code>hint</code> is optional. Cards whose front is already in the deck are skipped.</p>
+    <input type="file" id="f-file" name="file" accept=".csv,text/csv" required aria-describedby="f-file-hint">
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Import</button>
+    <a href="/decks/{{ deck.id }}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

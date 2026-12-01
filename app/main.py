@@ -9,21 +9,38 @@ from pathlib import Path
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.formparsers import MultiPartParser
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.db import database_is_up, pool
 from app.errors import register_error_handlers
 from app.middleware import (
+    MAX_BODY_BYTES,
     BodySizeLimitMiddleware,
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.routes import auth, cards, decks, dictionary, generate, pages, study
+from app.routes import (
+    auth,
+    cards,
+    csv_routes,
+    decks,
+    dictionary,
+    generate,
+    pages,
+    settings_routes,
+    study,
+)
 from app.security import csrf_protect
 from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+# Uploaded files are kept in memory up to this size before Starlette would spill them to a
+# temporary file on disk. Matching it to the 2 MB request limit means an upload is never
+# written to disk (spec §15, "Uploads").
+MultiPartParser.spool_max_size = MAX_BODY_BYTES
 
 
 def configure_logging() -> None:
@@ -94,6 +111,8 @@ def create_app() -> FastAPI:
     app.include_router(study.router)
     app.include_router(dictionary.router)
     app.include_router(generate.router)
+    app.include_router(csv_routes.router)
+    app.include_router(settings_routes.router)
     return app
 
 

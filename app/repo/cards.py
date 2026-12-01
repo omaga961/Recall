@@ -270,3 +270,17 @@ def fronts_in_deck(conn: Connection, deck_id: int, user_id: int) -> set[str]:
         (deck_id, user_id),
     ).fetchall()
     return {row["front"] for row in rows}
+
+
+def all_in_deck(conn: Connection, deck_id: int, user_id: int) -> list[tuple[str, str, str | None]]:
+    """Every card's text, oldest first, for CSV export."""
+    rows = conn.execute(
+        """
+        SELECT c.front, c.back, c.hint
+        FROM cards c JOIN decks d ON d.id = c.deck_id
+        WHERE c.deck_id = %s AND d.user_id = %s
+        ORDER BY c.created_at, c.id
+        """,
+        (deck_id, user_id),
+    ).fetchall()
+    return [(r["front"], r["back"], r["hint"]) for r in rows]
