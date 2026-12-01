@@ -1,0 +1,23 @@
+# Local PostgreSQL. Same major version as production (Neon runs PG 18) — see DECISIONS.md D28.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: recall
+      POSTGRES_DB: recall
+    ports:
+      - "5432:5432"
+    volumes:
+      # PG 18 images keep data under /var/lib/postgresql/<major>/, so mount the parent directory.
+      - pgdata:/var/lib/postgresql
+      # Runs once, on first start with an empty volume: creates the separate test database.
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recall -d recall"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

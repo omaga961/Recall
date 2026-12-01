@@ -1,0 +1,28 @@
+# Private material: the spec names real people and stays off the public repo
+Recall_Project_Specification.pdf
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Database dumps contain user data — never commit them
+*.dump
+*.sql.gz
+backups/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
