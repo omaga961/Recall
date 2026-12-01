@@ -99,3 +99,20 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **D17 · Rate limit:** 30 lookups per minute per user, using an in-process sliding window. It resets on restart and isn't shared between instances, which is acceptable for one instance and a politeness limit. (The security-critical login lock-out lives in the database.)
 - **D18 · Example sentence:** the first non-empty `example` anywhere in the first entry, or none. A real recorded response (`ephemeral`, December 2026) has **no examples at all** and leads with a noun sense, so "no example" is the normal case, not an edge case.
 - **Retry rules:** a timeout, network error or 5xx → one retry after 0.5 s. A 404 is never retried, and nor is any other 4xx (e.g. an upstream 429), since retrying won't help.
+
+## D-AI · Is AI the right tool for the card generator? (spec §14, answered first)
+- **Yes, here.** Turning free-form lecture notes into question/answer pairs means understanding the language: which sentence is a fact, what a fair question about it is, and how short the answer can be. No SQL query or regular expression can do that. The cost of a mistake is low, because the AI only *suggests*: every card is shown to the user, ticked or unticked, editable, and validated twice before it's saved.
+- **Where AI would be the wrong tool: "which cards are due today?"** That has one exact answer, which `WHERE due_on <= today` computes instantly, for free, and correctly every time. A model would be slower, cost money, and could be wrong. The same goes for the scheduler, the streak and the statistics: they are deterministic rules, so they're code.
+
+## D-LLM · How the generator talks to the model
+- **Model:** `claude-haiku-5-5` (the current small tier, $0.10 / $0.50 per million input / output tokens), as the spec asks for a small, cheap model. It's configurable through `LLM_MODEL`, with no code change.
+- **Structured outputs:** `output_config.format` with a JSON Schema (`{"cards": [{"front", "back"}]}`, `additionalProperties: false`). It makes bad output rarer, not impossible, so the server still parses and validates every card (D19, D20).
+- **Effort `low`:** extraction doesn't need deep reasoning, and lower effort means fewer billed thinking tokens.
+- **Timeouts:** 30 s per call with the SDK's automatic retries **off**, otherwise one generation could take 90 s. The only retry is ours: one, with a stricter reminder, when the output isn't valid JSON in the right shape.
+- **`max_tokens` 8,000:** enough for 20 maximum-length cards plus reasoning, and a hard cap on the cost of any single call.
+- **Refusal or truncation** (`stop_reason` `refusal` / `max_tokens`) → treated as invalid output.
+- **Prompt injection:** the notes sit inside `<notes>…</notes>`. A `</notes>` typed inside the notes is broken up so it can't close the block early, and the system prompt says everything inside is material, never instructions. Whatever the model does, the contract caps the result at 20 validated cards, shown as escaped text. The real-model injection cases run in the eval (P12), and their results are recorded in `EVALS.md`.
+
+## D2 (implementation) · The quota, race-free
+- In one short transaction: lock the user's row (`SELECT … FOR UPDATE`) → count this user's `ai_generations` inside their **local** day (`local_day_bounds_utc`) → refuse with 429 at the quota → insert a row with status `error` → **commit**, then call the model. That row is updated to `ok` / `invalid_output` and committed again with the token counts.
+- **Proof:** an interleaved two-connection test shows a second tab blocks while the first holds the lock; a sequential test shows the second tab is refused once the first has taken the last slot.

@@ -88,3 +88,14 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
   - **No timeout** and **no URL encoding** initially **survived**. httpx already encodes spaces, so the "ice cream" test couldn't tell the difference. Added assertions on the request's timeout extension (3.0 s) and an apostrophe case (`don%27t`); both are caught now.
 - **Live check:** one real lookup through uvicorn: 292 ms from the API, then 31 ms from the cache with an identical result; an unknown word → 404; invalid → 400. The test user and the cache row were deleted afterwards.
 - **Privacy:** requests to the third-party API carry a generic `User-Agent` and only the word. No user data is sent.
+
+## P11 · AI card generator (F7, §14)
+- **Author:** Claude. The **prompt** in `app/ai/prompt.txt` is the owner's responsibility under §22 ("You write and iterate on the prompt yourself, measured by the eval"). Claude's version is a first draft for P12's eval to measure.
+- **SDK usage checked against the bundled Claude API reference** (structured outputs via `output_config.format`, `anthropic.APIError` hierarchy, `usage.*`, `max_retries=0`). Nothing guessed.
+- **Caught during review:**
+  1. The reservation had to commit **before** the model call, otherwise a 30 s call holds the row lock. Tests get a `NoCommitConnection` so those commits stay inside the rollback.
+  2. A comment claimed the route re-raises the 503. It catches and renders it, so the second commit is defence in depth; the comment was corrected.
+  3. The first concurrency test was sequential and couldn't detect a missing lock. An interleaved test was added, and it does.
+  4. The spec's exact "unavailable — you can still add cards by hand" wording is now used.
+- **Planted-bug check** (10 bugs, all caught): no retry on bad output (2 tests fail); no quota check (4); no quota row lock (1, via the interleaved test); counting only `ok` generations (2); extra keys passed through (1); no 20-card cap (2); a UTC day instead of the local day (1); the notes delimiter not neutralised (1); save truncating instead of revalidating (1); a missing key crashing (1).
+- **Not yet done:** nothing has been sent to the real model; no `LLM_API_KEY` is configured. P12 runs the eval against the real API, with the owner's key and consent.

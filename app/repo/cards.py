@@ -257,3 +257,16 @@ def apply_review(
             "now": now,
         },
     ).fetchone()
+
+
+def fronts_in_deck(conn: Connection, deck_id: int, user_id: int) -> set[str]:
+    """Every card front in the deck, lower-cased, for duplicate checks."""
+    rows = conn.execute(
+        """
+        SELECT lower(c.front) AS front
+        FROM cards c JOIN decks d ON d.id = c.deck_id
+        WHERE c.deck_id = %s AND d.user_id = %s
+        """,
+        (deck_id, user_id),
+    ).fetchall()
+    return {row["front"] for row in rows}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, form_errors with context %}
+{% block title %}Generate cards · {{ deck.name }} · Recall{% endblock %}
+{% block content %}
+<p><a href="/decks/{{ deck.id }}">← {{ deck.name }}</a></p>
+<div class="page-head">
+  <h1>Generate cards</h1>
+  <p class="muted quota">AI generations used today: {{ used }} / {{ quota }}</p>
+</div>
+
+{{ form_errors([error] if error else []) }}
+
+<form method="post" action="/decks/{{ deck.id }}/generate" class="stack panel generate-form" data-disable-on-submit>
+  {{ csrf_field() }}
+  <div class="field">
+    <label for="f-notes">Paste your notes</label>
+    <p class="field-hint" id="f-notes-hint">{{ notes_min }} to {{ notes_max }} characters. You'll choose which suggested cards to keep before anything is saved.</p>
+    <textarea id="f-notes" name="notes" rows="12" required minlength="{{ notes_min }}" maxlength="{{ notes_max }}"
+              aria-describedby="f-notes-hint f-notes-privacy">{{ notes }}</textarea>
+    <p class="field-hint privacy-note" id="f-notes-privacy">Your notes are sent to an AI provider to generate cards. Don't paste personal or confidential information.</p>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Suggest cards</button>
+    <a href="/decks/{{ deck.id }}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}
