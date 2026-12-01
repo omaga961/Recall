@@ -37,3 +37,12 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
   - Logs contain the path only, never the query string, so search terms don't reach the logs.
 - **Caught during review:** `logging.basicConfig(force=True)` would have replaced pytest's log-capture handler, so it was removed.
 - **Deferred:** `Cache-Control: no-store` on logged-in pages depends on sessions, so it lands in P5 with auth.
+
+## P5 · Accounts, sessions, CSRF, lock-out (F1, §15 rows 1, 5, 6, 7)
+- **Author:** Claude (DECISIONS.md D1; §22 rates security at AI level 2–3, so the owner must be able to explain every line).
+- **Planted-bug check** (7 bugs): lock-out removed (3 tests fail); CSRF token not compared (3); CSRF check disabled (6); a login message that reveals unknown emails (1); `no-store` removed (1); dummy-hash timing defence removed (initially **survived**); session not cleared on login (initially **survived**).
+  - **Fix for the survivors:** a spy test proves unknown emails still run one password verification. For the session, a unit test of `start_user_session` replaced a weak HTTP-level test: fetching the login form already consumes stale flashes, so no HTTP flow could observe the bug. That clear() is defence in depth, and this is now documented in the test.
+- **Live check against the real pool:** a test-only connection that rolls back can't prove commits. Running uvicorn against the dev database: register → 303; dashboard → 200 with `no-store`; logout → 303; a fresh-browser login succeeded (so the row was committed); a POST without a token → 403. The smoke account was deleted afterwards.
+- **Rejected by the permission system, rightly:** a cleanup command that force-killed every `python.exe`. It was replaced by stopping the one server by its PID.
+- **Caught during review:** an f-string column list in `repo/users.py` was rewritten as literal SQL, to keep the "no f-strings near execute(" audit clean.
+- **Owner to-do before the defence:** explain CSRF to a non-programmer and point at `csrf_protect`; explain why unknown emails still hash a dummy password; explain SameSite=Lax versus the token.

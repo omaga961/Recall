@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field, form_errors with context %}
+{% block title %}Log in · Recall{% endblock %}
+{% block content %}
+<section class="auth-card panel">
+  <h1>Log in</h1>
+  {{ form_errors([error] if error else []) }}
+  <form method="post" action="/login" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    {{ field("email", "Email", email, type="email", autocomplete="email", required=True,
+             maxlength=254) }}
+    {{ field("password", "Password", "", type="password", autocomplete="current-password",
+             required=True) }}
+    <button type="submit" class="btn btn-primary">Log in</button>
+  </form>
+  <p class="auth-switch">New here? <a href="/register">Create an account</a></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

@@ -8,13 +8,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import app.main as main_module
-from app.main import app, create_app
+from app.main import create_app
 from app.templating import templates
 
 
 @pytest.fixture
-def web() -> TestClient:
-    return TestClient(app)
+def web(client) -> TestClient:
+    # Pages look up the logged-in user, so they need the test database.
+    return client
 
 
 @pytest.fixture
@@ -94,14 +95,14 @@ def test_security_headers_on_crash_page(crashing):
     assert_security_headers(crashing.get("/boom"))
 
 
-def test_hsts_only_in_production(web, monkeypatch):
+def test_hsts_only_in_production(web, make_client, monkeypatch):
     assert "strict-transport-security" not in web.get("/").headers
 
     production = dataclasses.replace(
         main_module.settings, app_env="production", secret_key="k" * 48
     )
     monkeypatch.setattr(main_module, "settings", production)
-    response = TestClient(create_app()).get("/")
+    response = make_client(create_app()).get("/")
     assert response.headers["strict-transport-security"].startswith("max-age=")
 
 

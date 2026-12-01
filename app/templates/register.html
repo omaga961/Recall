@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field with context %}
+{% block title %}Create your account · Recall{% endblock %}
+{% block content %}
+<section class="auth-card panel">
+  <h1>Create your account</h1>
+  <form method="post" action="/register" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    {{ field("email", "Email", values.email, errors.email, type="email",
+             autocomplete="email", required=True, maxlength=254) }}
+    {{ field("password", "Password", "", errors.password, type="password",
+             hint="10 to 128 characters. Any characters are fine.",
+             autocomplete="new-password", required=True) }}
+    {{ field("password_confirm", "Confirm password", "", errors.password_confirm,
+             type="password", autocomplete="new-password", required=True) }}
+
+    <div class="field{% if errors.timezone %} has-error{% endif %}">
+      <label for="f-timezone">Time zone</label>
+      <p class="field-hint" id="f-timezone-hint">Decides when your day starts and cards become due.</p>
+      {#- data-detect-timezone: forms.js preselects the browser's zone, unless the user
+          already picked one in a failed submission. #}
+      <select id="f-timezone" name="timezone"
+              aria-describedby="f-timezone-hint{% if errors.timezone %} f-timezone-error{% endif %}"
+              {%- if errors.timezone %} aria-invalid="true"{% endif %}
+              {%- if not values.timezone %} data-detect-timezone{% endif %}>
+        {% for tz in timezones %}
+          <option value="{{ tz }}"{% if tz == (values.timezone or "UTC") %} selected{% endif %}>{{ tz }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.timezone %}<p class="field-error" id="f-timezone-error">{{ errors.timezone }}</p>{% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary">Create account</button>
+  </form>
+  <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

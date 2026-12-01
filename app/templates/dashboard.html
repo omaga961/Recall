@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Recall{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p>You're logged in as <strong>{{ user.email }}</strong> (time zone {{ user.timezone }}).</p>
+<p class="muted">Decks, study sessions and stats arrive in the next steps of the build.</p>
+{% endblock %}

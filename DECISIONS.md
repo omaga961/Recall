@@ -26,6 +26,21 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Trade-offs:** we write raw SQL anyway (no ORM), so Alembic's autogenerate gives us nothing. The runner shows exactly what a migration tool does: a bookkeeping table, ordering, one transaction per file, and a non-zero exit on failure. What we give up: downgrades, and locking against two deploys migrating at once. On a single free Render instance that race can't happen.
 - **Test-only trick:** the failure tests point the runner at a throwaway schema with `options=-c search_path=…` in the connection string, so they never touch the real test schema.
 
+## D7 · Login lock-out window
+- **Rule:** 5 failed logins for one email within 15 minutes, counted since that email's last successful login → HTTP 429. Attempts made while locked are **not** recorded.
+- **Why not record locked attempts:** if they counted, an attacker hammering the account would keep it locked forever, which is a denial of service against the real user. Without them, the lock lifts exactly 15 minutes after the 5th failure.
+- **Why keyed by email:** it works the same for emails that have no account, so the lock-out doesn't reveal which emails exist. Unknown emails also run a full Argon2 check against a dummy hash, so their timing matches too.
+- **Known gap:** an attacker can lock a victim out for 15 minutes by guessing badly on purpose. Per-IP limits would help, but behind Render's proxy the IP address needs care; this is noted for later.
+
+## D27 · Sessions: a signed cookie holding only the user id
+- **Choice:** Starlette `SessionMiddleware`. The cookie is signed with `SECRET_KEY`, HttpOnly, `SameSite=Lax`, `Secure` in production, and lasts 14 days. It holds only `user_id`, the CSRF token and pending flash messages.
+- **On login:** the session is cleared and a new CSRF token is issued.
+- **Trade-off:** the session lives in the cookie itself, so logging out clears it in *this* browser, but a copied cookie stays valid until it expires (there is no server-side session table to revoke). That's acceptable for this project given HttpOnly, Secure and a strict CSP. The fix would be a `sessions` table, at the cost of one more query per request.
+
+## D-CSRF · Synchronizer token, checked by one app-wide dependency
+- **How:** `csrf_protect` is registered as a dependency of the whole FastAPI app, so it runs before every route and no POST handler can forget it. It reads the `X-CSRF-Token` header (fetch) or the `csrf_token` form field (HTML forms), never a JSON body, and compares with `secrets.compare_digest`.
+- **Why a token when SameSite=Lax already exists:** browser defaults vary and change. The token is the standard second layer (OWASP).
+
 ## D28 · PostgreSQL 18 everywhere
 - **Context:** the plan assumed 17. The Neon project `winter-breeze-90803204` was created on PG 18 (verified: `18.7`).
 - **Decision:** use `postgres:18` for Compose, the CI service container, and `pg_dump`/`pg_restore` (run through Docker, so client version = server version).

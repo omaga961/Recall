@@ -74,6 +74,12 @@ def _known_timezones() -> frozenset[str]:
     return frozenset(available_timezones())
 
 
+@cache
+def timezone_choices() -> tuple[str, ...]:
+    """Every valid zone name, sorted, for the time-zone dropdowns."""
+    return tuple(sorted(_known_timezones()))
+
+
 def valid_timezone(name: str) -> bool:
     """True only for exact IANA names such as 'Asia/Beirut'.
 

@@ -11,16 +11,19 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from starlette.responses import Response
 
+from app.sessions import ensure_csrf_token, pop_flashes
+
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
 def base_context(request: Request) -> dict[str, Any]:
-    """Values every template can rely on. P5 adds the logged-in user and the CSRF token."""
+    """Values every template can rely on."""
     return {
         "current_user": getattr(request.state, "user", None),
-        "csrf_token": getattr(request.state, "csrf_token", ""),
+        "csrf_token": ensure_csrf_token(request),
+        "flashes": pop_flashes(request),
         "request_id": getattr(request.state, "request_id", ""),
     }
 
