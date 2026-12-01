@@ -27,3 +27,13 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Caught during review:** an f-string building a table name in `test_schema.py`. The spec's rule "no SQL built from strings anywhere" includes tests, so it now uses `psycopg.sql.Identifier`.
 - **Open item for P11:** the AI quota reservation commits in the middle of a request. The test fixture will need to keep that inside the rollback (a savepoint-based override) when that phase lands.
 - **Deferred to P8:** EXPLAIN on the queue query before and after `0004`. It needs realistic data to mean anything.
+
+## P4 · App shell: middleware, errors, templates, CSS
+- **Author:** Claude (agent level 4 for CSS and templates is allowed by §22 anyway).
+- **Kept:**
+  - A strict CSP (`script-src 'self'`, no inline scripts or styles), enforced by a test that greps pages for inline `<script>`, `style=` and `onclick`.
+  - HSTS only in production.
+  - 500s are handled inside `RequestContextMiddleware`, so the crash page still passes through the security-headers middleware and is logged with the request id.
+  - Logs contain the path only, never the query string, so search terms don't reach the logs.
+- **Caught during review:** `logging.basicConfig(force=True)` would have replaced pytest's log-capture handler, so it was removed.
+- **Deferred:** `Cache-Control: no-store` on logged-in pages depends on sessions, so it lands in P5 with auth.

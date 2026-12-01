@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ "Something went wrong" if status_code >= 500 else "Error" }} · Recall{% endblock %}
+{% block content %}
+<section class="error-page">
+  <p class="error-code">{{ status_code }}</p>
+  <h1>{{ "Something went wrong" if status_code >= 500 else "That didn't work" }}</h1>
+  <p>{{ message }}</p>
+  {% if status_code >= 500 and request_id %}
+    <p class="muted">If you report this, quote error id <code>{{ request_id }}</code>.</p>
+  {% endif %}
+  <a class="btn btn-primary" href="{{ '/dashboard' if current_user else '/' }}">Go home</a>
+</section>
+{% endblock %}

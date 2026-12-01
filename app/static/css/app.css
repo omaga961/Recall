@@ -1,0 +1,287 @@
+/* Recall — one stylesheet. Mobile first (360 px), then widened with min-width queries.
+   Colours and spacing are custom properties, so they change in one place. */
+
+:root {
+  --accent: #4f46e5;          /* white text on this: 6.3:1 */
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --fg: #0f172a;              /* on --bg: 16:1 */
+  --muted: #475569;           /* on --bg: 7.2:1 */
+  --border: #cbd5e1;
+  --danger: #b91c1c;          /* on white: 6.5:1 */
+  --danger-soft: #fef2f2;
+  --success: #047857;
+  --focus: #f59e0b;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+
+  --radius: 0.75rem;
+  --radius-small: 0.5rem;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.1);
+  --tap: 44px;                /* minimum touch target: thumbs are not mouse pointers */
+  --max-width: 60rem;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic",
+          sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+
+  color-scheme: light dark;
+}
+
+/* COULD: dark mode follows the operating system setting. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-soft: #1e1b4b;
+    --bg: #0b1120;
+    --surface: #111a2e;
+    --fg: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+    --danger: #f87171;
+    --danger-soft: #2a1215;
+    --success: #34d399;
+  }
+}
+
+/* ---- Base ---------------------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+main { flex: 1; padding-block: var(--space-5) var(--space-6); outline: none; }
+
+h1, h2, h3 { line-height: 1.2; margin: 0 0 var(--space-3); }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+p { margin: 0 0 var(--space-4); }
+
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+
+code { font-family: var(--mono); font-size: 0.9em; }
+
+/* Visible focus for keyboard users, everywhere. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.muted { color: var(--muted); }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -3rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-radius: var(--radius-small);
+  z-index: 10;
+}
+.skip-link:focus { top: var(--space-2); }
+
+/* User-written card text keeps its line breaks; HTML in it is still escaped by Jinja/JS. */
+.card-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Header and footer ---------------------------------------------------------------- */
+
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+nav { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+
+nav a, .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline: var(--space-2);
+  color: var(--fg);
+  text-decoration: none;
+}
+nav a:hover, .link-button:hover { color: var(--accent); }
+nav .btn { color: #fff; margin-left: var(--space-2); }
+
+.inline-form { display: inline; margin: 0; }
+
+.link-button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding-block: var(--space-4);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---- Buttons ----------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--fg); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+
+.btn-ghost { background: transparent; }
+
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-danger:hover { filter: brightness(1.1); color: #fff; }
+
+.btn-small { min-height: 36px; padding: var(--space-1) var(--space-3); font-size: 0.9rem; }
+
+@media (prefers-color-scheme: dark) {
+  .btn-primary, .btn-primary:hover, nav .btn { color: #0b1120; }
+}
+
+/* ---- Forms --------------------------------------------------------------------------------- */
+
+form.stack { display: grid; gap: var(--space-4); max-width: 32rem; }
+
+.field { display: grid; gap: var(--space-1); }
+
+label { font-weight: 600; }
+
+input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+input[type="number"], select, textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+textarea { resize: vertical; }
+
+.field-hint { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.field-error { margin: 0; color: var(--danger); font-size: 0.9rem; font-weight: 600; }
+.has-error input, .has-error textarea, .has-error select { border-color: var(--danger); }
+
+.form-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+
+/* ---- Panels, alerts, lists ----------------------------------------------------------------- */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: var(--shadow);
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-small);
+  border: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+.alert ul { margin: 0; padding-left: var(--space-4); }
+.alert-error { background: var(--danger-soft); border-color: var(--danger); color: var(--fg); }
+
+.empty-state { text-align: center; padding: var(--space-6) var(--space-4); }
+
+/* ---- Landing --------------------------------------------------------------------------------- */
+
+.hero { padding-block: var(--space-6) var(--space-5); max-width: 40rem; }
+.hero h1 { font-size: 2.25rem; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+.hero-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+
+.features { display: grid; gap: var(--space-4); }
+.feature {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+.feature p { margin: 0; color: var(--muted); }
+
+/* ---- Error pages --------------------------------------------------------------------------- */
+
+.error-page { text-align: center; padding-block: var(--space-6); }
+.error-code { font-size: 3rem; font-weight: 800; color: var(--accent); margin: 0; }
+
+/* ---- Wider screens --------------------------------------------------------------------------- */
+
+@media (min-width: 40rem) {
+  h1 { font-size: 2rem; }
+  .hero h1 { font-size: 3rem; }
+  .features { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

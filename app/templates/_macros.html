@@ -1,0 +1,46 @@
+{#- Form building blocks. Every form uses these, so none can forget the CSRF token or the
+    label/error wiring that screen readers rely on. Import with context:
+      {% from "_macros.html" import csrf_field, field, textarea with context %} -#}
+
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{#- Extra keyword arguments become HTML attributes: field("email", "Email", required=True). -#}
+{% macro _attrs(extra) -%}
+{%- for key, val in extra.items() if val is not none and val is not false %} {{ key|replace("_", "-") }}{% if val is not true %}="{{ val }}"{% endif %}{% endfor -%}
+{%- endmacro %}
+
+{% macro _described_by(name, hint, error) -%}
+{%- set ids = [] -%}
+{%- if hint %}{% set _ = ids.append("f-" ~ name ~ "-hint") %}{% endif -%}
+{%- if error %}{% set _ = ids.append("f-" ~ name ~ "-error") %}{% endif -%}
+{%- if ids %} aria-describedby="{{ ids|join(' ') }}"{% endif -%}
+{%- if error %} aria-invalid="true"{% endif -%}
+{%- endmacro %}
+
+{% macro field(name, label, value="", error=None, type="text", hint=None) -%}
+<div class="field{% if error %} has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}</label>
+  {% if hint %}<p class="field-hint" id="f-{{ name }}-hint">{{ hint }}</p>{% endif %}
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}"{% if type != "password" %} value="{{ value if value is not none else '' }}"{% endif %}{{ _described_by(name, hint, error) }}{{ _attrs(kwargs) }}>
+  {% if error %}<p class="field-error" id="f-{{ name }}-error">{{ error }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, value="", error=None, hint=None, rows=4) -%}
+<div class="field{% if error %} has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}</label>
+  {% if hint %}<p class="field-hint" id="f-{{ name }}-hint">{{ hint }}</p>{% endif %}
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}"{{ _described_by(name, hint, error) }}{{ _attrs(kwargs) }}>{{ value if value is not none else '' }}</textarea>
+  {% if error %}<p class="field-error" id="f-{{ name }}-error">{{ error }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro form_errors(errors) -%}
+{% if errors %}
+<div class="alert alert-error" role="alert">
+  <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{%- endmacro %}
