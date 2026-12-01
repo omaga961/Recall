@@ -52,3 +52,11 @@ Each entry records the options considered and why one was chosen. Numbering foll
 
 ## D29 · Python 3.14 everywhere
 - **Decision:** Python 3.14 for the venv, CI and the Docker image. Every pinned dependency installed cleanly from wheels on 3.14 (checked in P0).
+
+## D5 · Searching for % and _
+- **Problem:** in SQL `LIKE`, `%` and `_` are wildcards, so a naive search for "100%" would match "100 apples".
+- **Decision:** the search is **literal**. `like_pattern()` escapes `\`, `%` and `_` (backslash first) and every query says `ESCAPE '\'`. The user's text is still passed as a parameter, never pasted into SQL.
+- **Proof:** tests search for `100%` and `a_b` and check that only the literal matches come back. A planted "no escaping" bug fails 5 tests.
+
+## D6 · Lenient pagination
+- **Decision:** `?page=` is read as text. Anything that isn't a positive whole number means page 1, and a number past the end shows the last page. No input ever produces a 422 or an empty page.

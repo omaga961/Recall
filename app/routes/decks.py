@@ -1,9 +1,10 @@
-"""Decks (spec F2): list, create, view, rename/describe, delete.
+"""Decks (spec F2): list, create, view (with its cards, F3), rename/describe, delete.
 
 Deck ids in URLs use the `:int` path convertor, so /decks/abc or /decks/-1 simply don't
 match a route and get the normal 404 page.
 """
 
+import math
 from datetime import datetime
 from typing import Any
 
@@ -16,33 +17,82 @@ from starlette.responses import Response
 from app.clock import get_now, user_today
 from app.db import get_conn
 from app.errors import AppError
-from app.repo import decks
+from app.repo import cards, decks
 from app.security import require_user
 from app.sessions import flash
 from app.templating import render
-from app.validation import clean_deck
+from app.validation import clean_deck, clean_search, parse_page
 
 router = APIRouter()
 
 NAME_TAKEN = "You already have a deck with that name."
+PREVIEW_CHARS = 80
 
 
-def _deck_not_found() -> AppError:
+def deck_not_found() -> AppError:
     return AppError(404, "deck_not_found", "That deck doesn't exist.")
 
 
-def _redirect(url: str) -> RedirectResponse:
+def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
-def _owned_deck(
+def owned_deck(
     conn: Connection, deck_id: int, user: dict[str, Any], now: datetime
 ) -> dict[str, Any]:
     deck = decks.get_with_counts(conn, deck_id, user["id"], user_today(user["timezone"], now))
     if deck is None:
         # 404, never 403: a stranger's deck must look exactly like one that doesn't exist.
-        raise _deck_not_found()
+        raise deck_not_found()
     return deck
+
+
+def preview(text: str) -> str:
+    """The first 80 characters of a card's back, on one line, for the card list."""
+    flat = " ".join(text.split())
+    return flat if len(flat) <= PREVIEW_CHARS else flat[: PREVIEW_CHARS - 1].rstrip() + "…"
+
+
+def render_deck_page(
+    request: Request,
+    conn: Connection,
+    user: dict[str, Any],
+    deck: dict[str, Any],
+    *,
+    q: str | None = None,
+    page: int = 1,
+    card_values: dict[str, Any] | None = None,
+    card_errors: dict[str, str] | None = None,
+    deck_values: dict[str, Any] | None = None,
+    deck_errors: dict[str, str] | None = None,
+    editing: bool = False,
+    focus_front: bool = False,
+    status: int = 200,
+) -> Response:
+    """The deck page: counts, search, one page of cards, the add-card form, deck settings.
+    Queries: the user (already loaded) + the deck + a count + one page of cards = 4."""
+    total = cards.count_in_deck(conn, deck["id"], user["id"], q)
+    last_page = max(1, math.ceil(total / cards.PAGE_SIZE))
+    page = min(page, last_page)  # ?page=999 shows the last page instead of an empty one
+    rows = cards.list_page(conn, deck["id"], user["id"], q, page)
+    for row in rows:
+        row["back_preview"] = preview(row["back"])
+
+    context = {
+        "deck": deck,
+        "cards": rows,
+        "q": q or "",
+        "page": page,
+        "last_page": last_page,
+        "matching": total,
+        "card_values": card_values or {"front": "", "back": "", "hint": ""},
+        "card_errors": card_errors or {},
+        "values": deck_values or deck,
+        "errors": deck_errors or {},
+        "editing": editing,
+        "focus_front": focus_front,
+    }
+    return render(request, "deck_detail.html", context, status_code=status)
 
 
 def _list_page(
@@ -94,19 +144,31 @@ def create_deck(
         return _list_page(request, conn, user, now, values, deck.errors, status=400)
 
     flash(request, f"Deck “{deck.name}” created.")
-    return _redirect(f"/decks/{deck_id}")
+    return redirect(f"/decks/{deck_id}")
 
 
 @router.get("/decks/{deck_id:int}")
 def deck_detail(
     request: Request,
     deck_id: int,
+    q: str | None = None,
+    page: str | None = None,
+    added: str | None = None,
     user: dict[str, Any] = Depends(require_user),
     conn: Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    deck = _owned_deck(conn, deck_id, user, now)
-    return render(request, "deck_detail.html", {"deck": deck, "values": deck, "errors": {}})
+    # `page` is read as text and parsed leniently: ?page=abc or ?page=-1 means page 1 (D6).
+    deck = owned_deck(conn, deck_id, user, now)
+    return render_deck_page(
+        request,
+        conn,
+        user,
+        deck,
+        q=clean_search(q),
+        page=parse_page(page),
+        focus_front=added is not None,
+    )
 
 
 @router.post("/decks/{deck_id:int}/edit")
@@ -119,7 +181,7 @@ def edit_deck(
     conn: Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    current = _owned_deck(conn, deck_id, user, now)
+    current = owned_deck(conn, deck_id, user, now)
     deck = clean_deck(name, description)
     if not deck.errors:
         try:
@@ -129,11 +191,19 @@ def edit_deck(
             deck.errors["name"] = NAME_TAKEN
     if deck.errors:
         values = {"name": deck.name, "description": deck.description}
-        context = {"deck": current, "values": values, "errors": deck.errors, "editing": True}
-        return render(request, "deck_detail.html", context, status_code=400)
+        return render_deck_page(
+            request,
+            conn,
+            user,
+            current,
+            deck_values=values,
+            deck_errors=deck.errors,
+            editing=True,
+            status=400,
+        )
 
     flash(request, "Deck saved.")
-    return _redirect(f"/decks/{deck_id}")
+    return redirect(f"/decks/{deck_id}")
 
 
 @router.post("/decks/{deck_id:int}/delete")
@@ -145,13 +215,12 @@ def delete_deck(
     conn: Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    deck = _owned_deck(conn, deck_id, user, now)
+    deck = owned_deck(conn, deck_id, user, now)
     # The confirmation step: the form's checkbox must be ticked, or nothing is deleted.
     if confirm != "yes":
         errors = {"confirm": "Tick the box to confirm you want to delete this deck."}
-        context = {"deck": deck, "values": deck, "errors": errors}
-        return render(request, "deck_detail.html", context, status_code=400)
+        return render_deck_page(request, conn, user, deck, deck_errors=errors, status=400)
 
     decks.delete(conn, deck_id, user["id"])
     flash(request, f"Deck “{deck['name']}” deleted.")
-    return _redirect("/decks")
+    return redirect("/decks")

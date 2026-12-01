@@ -5,9 +5,9 @@
 <p><a href="/decks">← All decks</a></p>
 
 <div class="page-head">
-  <div>
-    <h1>{{ deck.name }}</h1>
-    {% if deck.description %}<p class="muted">{{ deck.description }}</p>{% endif %}
+  <div class="deck-main">
+    <h1 class="deck-title">{{ deck.name }}</h1>
+    {% if deck.description %}<p class="muted deck-description">{{ deck.description }}</p>{% endif %}
   </div>
   <a class="btn btn-primary" href="/decks/{{ deck.id }}/study">Study · {{ deck.due }} due</a>
 </div>
@@ -18,8 +18,76 @@
   <span><strong>{{ deck.total }}</strong> {{ "card" if deck.total == 1 else "cards" }}</span>
 </p>
 
-{#- Cards (list, search, add) arrive in P7. -#}
+{# ---- Add a card ---------------------------------------------------------------------- #}
+<section class="panel add-card" id="add-card" aria-labelledby="add-card-title">
+  <h2 id="add-card-title">Add a card</h2>
+  <form method="post" action="/decks/{{ deck.id }}/cards" class="stack card-form" data-disable-on-submit>
+    {{ csrf_field() }}
+    {{ textarea("front", "Front (question)", card_values.front, card_errors.front, rows=2,
+                required=True, maxlength=500, autofocus=focus_front or None) }}
+    {{ textarea("back", "Back (answer)", card_values.back, card_errors.back, rows=3,
+                required=True, maxlength=2000) }}
+    {{ field("hint", "Hint (optional)", card_values.hint, card_errors.hint, maxlength=200) }}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Add card</button>
+      <span class="muted">Line breaks are kept.</span>
+    </div>
+  </form>
+</section>
 
+{# ---- Search and list ------------------------------------------------------------------ #}
+<section aria-labelledby="cards-title" class="card-section">
+  <div class="page-head">
+    <h2 id="cards-title">Cards</h2>
+    <form method="get" action="/decks/{{ deck.id }}" class="search-form" role="search">
+      <label for="f-q" class="visually-hidden">Search cards</label>
+      <input type="search" id="f-q" name="q" value="{{ q }}" placeholder="Search front or back" maxlength="200">
+      <button type="submit" class="btn">Search</button>
+      {% if q %}<a href="/decks/{{ deck.id }}" class="btn btn-ghost">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  {% if q %}
+    <p class="muted" role="status">{{ matching }} {{ "card matches" if matching == 1 else "cards match" }} “{{ q }}”.</p>
+  {% endif %}
+
+  {% if cards %}
+    <ul class="card-list" role="list">
+      {% for card in cards %}
+        <li class="card-row">
+          <div class="card-row-text">
+            <p class="card-front card-text">{{ card.front }}</p>
+            <p class="card-back-preview muted">{{ card.back_preview }}</p>
+          </div>
+          <div class="card-row-meta">
+            <span class="due-label">{% if card.due_on is none %}New{% else %}Due {{ card.due_on.isoformat() }}{% endif %}</span>
+            <a class="btn btn-small" href="/cards/{{ card.id }}/edit">Edit</a>
+            <form method="post" action="/cards/{{ card.id }}/delete" class="inline-form"
+                  data-confirm="Delete this card? Its review history goes with it.">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-small btn-ghost">Delete</button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% if last_page > 1 %}
+      {% set qs = "q=" ~ (q|urlencode) ~ "&" if q else "" %}
+      <nav class="pagination" aria-label="Pages">
+        {% if page > 1 %}<a class="btn btn-small" href="/decks/{{ deck.id }}?{{ qs }}page={{ page - 1 }}" rel="prev">← Previous</a>{% endif %}
+        <span>Page {{ page }} of {{ last_page }}</span>
+        {% if page < last_page %}<a class="btn btn-small" href="/decks/{{ deck.id }}?{{ qs }}page={{ page + 1 }}" rel="next">Next →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% elif q %}
+    <p class="empty-state panel">No cards match “{{ q }}”. Searches look at the front and the back.</p>
+  {% else %}
+    <p class="empty-state panel">No cards yet. Add your first one above.</p>
+  {% endif %}
+</section>
+
+{# ---- Deck settings --------------------------------------------------------------------- #}
 <details class="panel deck-settings"{% if editing or errors.name or errors.description %} open{% endif %}>
   <summary>Rename or edit description</summary>
   <form method="post" action="/decks/{{ deck.id }}/edit" class="stack" data-disable-on-submit>

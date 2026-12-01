@@ -74,3 +74,57 @@ def test_repo_get_ignores_other_users_decks(two_users, conn):
     _, _, deck = two_users
     bob_id = user_id(conn, "bob@example.com")
     assert decks.get_with_counts(conn, deck, bob_id, date(2026, 12, 1)) is None
+
+
+# --- Cards ----------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def alices_card(two_users, conn):
+    from tests.helpers import make_card
+
+    alice, bob, deck = two_users
+    return alice, bob, deck, make_card(conn, deck, "Alice's question", "Alice's answer")
+
+
+def test_bob_cannot_open_alices_card(alices_card):
+    _, bob, _, card = alices_card
+    response = bob.get(f"/cards/{card}/edit")
+    assert response.status_code == 404
+    assert "Alice" not in response.text
+
+
+def test_bob_cannot_edit_or_delete_alices_card(alices_card, conn):
+    _, bob, _, card = alices_card
+    assert (
+        post_form(bob, f"/cards/{card}/edit", {"front": "pwned", "back": "x"}, "/decks").status_code
+        == 404
+    )
+    assert post_form(bob, f"/cards/{card}/delete", {}, "/decks").status_code == 404
+    row = conn.execute("SELECT front FROM cards WHERE id = %s", (card,)).fetchone()
+    assert row["front"] == "Alice's question"
+
+
+def test_bob_cannot_add_cards_to_alices_deck(alices_card, conn):
+    _, bob, deck, _ = alices_card
+    response = post_form(bob, f"/decks/{deck}/cards", {"front": "spam", "back": "spam"}, "/decks")
+    assert response.status_code == 404
+    assert conn.execute("SELECT count(*) AS n FROM cards").fetchone()["n"] == 1
+
+
+def test_bob_cannot_search_alices_deck(alices_card):
+    _, bob, deck, _ = alices_card
+    assert bob.get(f"/decks/{deck}", params={"q": "Alice"}).status_code == 404
+
+
+def test_repo_card_functions_refuse_other_users(alices_card, conn):
+    from app.repo import cards
+
+    _, _, deck, card = alices_card
+    bob_id = user_id(conn, "bob@example.com")
+    assert cards.get_owned(conn, card, bob_id) is None
+    assert cards.create(conn, deck, bob_id, "f", "b", None) is None
+    assert cards.update_text(conn, card, bob_id, "pwned", "x", None) is False
+    assert cards.delete(conn, card, bob_id) is None
+    assert cards.count_in_deck(conn, deck, bob_id, None) == 0
+    assert cards.list_page(conn, deck, bob_id, None, 1) == []
