@@ -80,3 +80,11 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Query budget:** the dashboard runs exactly 5 queries (user, one `FILTER` summary for every tile plus retention, streak dates, hardest cards, decks), proven with `CountingConnection`.
 - **Caught during review:** a template line choosing between two identical strings (`"day streak" if … else "day streak"`) was simplified. A P5 test that looked for the email on the old placeholder dashboard was updated.
 - **Not verified automatically:** `dashboard.js` passed `node --check` and was reviewed by reading. Rendering in a real browser is part of P16.
+
+## P10 · Dictionary helper (F6, §13)
+- **Author:** Claude.
+- **Real data first:** recorded one real success (`ephemeral`) and one real 404 as fixtures before writing the parser. That showed the spec's illustrative output (an adjective with an example) doesn't match today's data (a noun, no examples), so "no example" is handled as the normal case.
+- **Planted-bug check** (8 bugs): no cache (1 test fails); a 404 retried (1); no backoff sleep (1); no retry (3); no word validation (1); the cache never expiring (1).
+  - **No timeout** and **no URL encoding** initially **survived**. httpx already encodes spaces, so the "ice cream" test couldn't tell the difference. Added assertions on the request's timeout extension (3.0 s) and an apostrophe case (`don%27t`); both are caught now.
+- **Live check:** one real lookup through uvicorn: 292 ms from the API, then 31 ms from the cache with an identical result; an unknown word → 404; invalid → 400. The test user and the cache row were deleted afterwards.
+- **Privacy:** requests to the third-party API carry a generic `User-Agent` and only the word. No user data is sent.

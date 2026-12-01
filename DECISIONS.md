@@ -91,3 +91,11 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Reviews in the last 7 days:** the local dates today − 6 … today.
 - **Retention:** reviews of already-learned cards (`NOT was_new`) in the last 30 local days answered Good or Easy, as a percentage, shown only from 20 such reviews. The counts come from SQL `FILTER`; Python only divides.
 - **Hardest cards:** the top 5 by "Again" count in the last 30 days (ties go to the older card), each linked to its edit page.
+
+## D14–D18 · Dictionary helper details
+- **D14 · Accepted words:** ASCII letters, `-`, `'` and spaces, starting with a letter, 1–40 characters, after collapsing spaces and lower-casing. The API is English-only, so `café` gets a 400. Anything else is rejected **before** any network call.
+- **D15 · What's cached:** only successful lookups, as the small shaped object, for 30 days. A 404 or a broken response isn't cached, so a fixed upstream (or a newly added word) works on the next try.
+- **D16 · A garbage body counts as "unavailable":** a 200 that isn't JSON, or JSON of the wrong shape, or with no usable definition, → 503 `dictionary_unavailable`. The parser is a tolerant Pydantic model (defaults everywhere, extra keys ignored), so missing keys or empty lists can't crash anything.
+- **D17 · Rate limit:** 30 lookups per minute per user, using an in-process sliding window. It resets on restart and isn't shared between instances, which is acceptable for one instance and a politeness limit. (The security-critical login lock-out lives in the database.)
+- **D18 · Example sentence:** the first non-empty `example` anywhere in the first entry, or none. A real recorded response (`ephemeral`, December 2026) has **no examples at all** and leads with a noun sense, so "no example" is the normal case, not an edge case.
+- **Retry rules:** a timeout, network error or 5xx → one retry after 0.5 s. A 404 is never retried, and nor is any other 4xx (e.g. an upstream 429), since retrying won't help.

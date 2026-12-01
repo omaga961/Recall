@@ -19,7 +19,7 @@ from app.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.routes import auth, cards, decks, pages, study
+from app.routes import auth, cards, decks, dictionary, pages, study
 from app.security import csrf_protect
 from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
@@ -45,6 +45,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         pool.close()
+        dictionary.close_http_client()
 
 
 def create_app() -> FastAPI:
@@ -91,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(decks.router)
     app.include_router(cards.router)
     app.include_router(study.router)
+    app.include_router(dictionary.router)
     return app
 
 
