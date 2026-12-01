@@ -15,6 +15,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Ask before destructive actions. Without JavaScript the form simply submits.
+  for (const form of document.querySelectorAll("form[data-confirm]")) {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  }
+
   // Disable submit buttons once a form is sent, so a double-click can't submit it twice.
   for (const form of document.querySelectorAll("form[data-disable-on-submit]")) {
     form.addEventListener("submit", () => {

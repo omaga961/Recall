@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field, textarea with context %}
+{% block title %}Edit card · {{ card.deck_name }} · Recall{% endblock %}
+{% block content %}
+<p><a href="/decks/{{ card.deck_id }}">← {{ card.deck_name }}</a></p>
+<h1>Edit card</h1>
+
+<form method="post" action="/cards/{{ card.id }}/edit" class="stack panel card-form" data-disable-on-submit>
+  {{ csrf_field() }}
+  {{ textarea("front", "Front (question)", values.front, errors.front, rows=2,
+              required=True, maxlength=500) }}
+  {{ textarea("back", "Back (answer)", values.back, errors.back, rows=4,
+              required=True, maxlength=2000) }}
+  {{ field("hint", "Hint (optional)", values.hint, errors.hint, maxlength=200) }}
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Save card</button>
+    <a href="/decks/{{ card.deck_id }}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+
+<section class="panel schedule-info" aria-labelledby="schedule-title">
+  <h2 id="schedule-title">Schedule</h2>
+  <p class="muted">Editing the text keeps this schedule as it is.</p>
+  <dl class="schedule-grid">
+    <dt>Next review</dt><dd>{% if card.due_on is none %}New (not studied yet){% else %}{{ card.due_on.isoformat() }}{% endif %}</dd>
+    <dt>Interval</dt><dd>{{ card.interval_days }} {{ "day" if card.interval_days == 1 else "days" }}</dd>
+    <dt>Ease</dt><dd>{{ "%.2f"|format(card.ease) }}</dd>
+    <dt>Successful reviews in a row</dt><dd>{{ card.repetitions }}</dd>
+    <dt>Times forgotten</dt><dd>{{ card.lapses }}</dd>
+  </dl>
+</section>
+
+<form method="post" action="/cards/{{ card.id }}/delete" class="delete-card"
+      data-confirm="Delete this card? Its review history goes with it.">
+  {{ csrf_field() }}
+  <button type="submit" class="btn btn-danger">Delete card</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

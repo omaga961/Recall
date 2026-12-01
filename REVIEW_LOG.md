@@ -55,3 +55,11 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Caught during review, again:** an f-string in a test's SQL (with a `noqa`). Replaced with `psycopg.sql.Identifier`. A grep for `execute(f"` across `app/` and `tests/` now finds nothing.
 - **Query budget:** a `CountingConnection` test proves `/decks` with 30 decks runs exactly 2 queries: the user, plus one query for every deck and its counts.
 - **Kept:** ids above BIGINT range return a clean 404 instead of a Postgres "out of range" 500. The delete confirmation is a required checkbox rather than an extra GET page.
+
+## P7 · Cards (F3): add, edit, delete, search, pagination
+- **Author:** Claude.
+- **Applied the lesson from P6:** every card write proves ownership inside its own SQL (`INSERT … SELECT … WHERE d.user_id`, `UPDATE … FROM decks`, `DELETE … USING decks`), and repo-level authorisation tests cover all six card functions.
+- **A trap found while designing:** browsers send textarea line breaks as `\r\n`. Without normalising them, a 500-character front with line breaks would fail the database's `char_length` CHECK. `normalize_text` now stores `\n`, and a test covers it.
+- **Planted-bug check** (7 bugs): no LIKE escaping (5 tests fail); editing resets the schedule (1); `user_id` dropped from update (1) and from create (1); no CRLF normalisation (1); no clamp to the last page (1). All caught.
+- **Tooling note:** Git Bash rewrites backslashes in arguments passed to Windows programs, so sed and argv-based mutations silently failed to apply. A small Python mutator that checks the match count (`mutate.py` in the scratchpad) now reports "NOT APPLIED" instead of giving a false all-clear.
+- **Query budget:** the deck page with a search and page 2 runs exactly 4 queries (user, deck with counts, matching count, page of cards).
