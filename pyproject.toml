@@ -14,8 +14,12 @@ extend-exclude = [".venv"]
 # from strings, S608), SIM simplifications.
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["app", "evals"]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]  # asserts and fake passwords are fine in tests
+# Asserts, fake passwords and seeded (non-cryptographic) randomness are fine in tests.
+"tests/**" = ["S101", "S105", "S106", "S311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
