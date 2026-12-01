@@ -73,3 +73,21 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **D12:** a 404 during review (card or deck deleted elsewhere) → "This card no longer exists. It was skipped." A 404 on the queue → "This deck no longer exists."
 - **D13:** the queue response adds `next_due_on`, so an empty deck can say "Next card due in 3 days".
 - **Double-click protection, three layers:** buttons are disabled while a request is in flight; the row is locked with `SELECT … FOR UPDATE` so the second request waits; then the version check (and, behind it, `UPDATE … WHERE version = expected`) answers 409. Tests prove that each server layer works on its own.
+
+## D24 · The chart is hand-drawn SVG, not Chart.js
+- **Options:** (a) Chart.js from a CDN; (b) about 90 lines of vanilla JS drawing SVG `<rect>`s.
+- **Decision:** (b).
+- **Why:**
+  - Our Content-Security-Policy is `script-src 'self'`. A CDN script would mean loosening it, or self-hosting a library of roughly 200 KB that is twice our whole CSS + JS budget.
+  - One bar chart doesn't need a library.
+  - SVG scales cleanly from 360 px to 1440 px through its `viewBox`.
+  - Accessibility: the SVG has an `aria-label` summary and a `<title>` per bar, plus a visually hidden table with the same numbers for screen readers.
+- **Cost:** no animations or interactive legends, which we don't need.
+
+## D32 · What the dashboard tiles mean
+- **Due today:** cards across all decks with `due_on <= ` the user's local today.
+- **New available:** `min(unstudied cards, the remaining new-card allowance today)`. That's what the user could really start today, not just how many unstudied cards exist.
+- **Streak:** `clock.compute_streak` over the distinct `local_date`s; it stays alive through today if yesterday had reviews.
+- **Reviews in the last 7 days:** the local dates today − 6 … today.
+- **Retention:** reviews of already-learned cards (`NOT was_new`) in the last 30 local days answered Good or Easy, as a percentage, shown only from 20 such reviews. The counts come from SQL `FILTER`; Python only divides.
+- **Hardest cards:** the top 5 by "Again" count in the last 30 days (ties go to the older card), each linked to its edit page.

@@ -1,8 +1,88 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · Recall{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
-<p>You're logged in as <strong>{{ user.email }}</strong> (time zone {{ user.timezone }}).</p>
-<p><a class="btn btn-primary" href="/decks">Go to your decks</a></p>
-<p class="muted">Due-today tiles, your streak and the reviews chart arrive in a later step of the build.</p>
+<h1 class="visually-hidden">Dashboard</h1>
+
+<section class="tiles" aria-label="Today">
+  <div class="tile panel">
+    <p class="tile-number">{{ due_today }}</p>
+    <p class="tile-label">due today</p>
+  </div>
+  <div class="tile panel">
+    <p class="tile-number">{{ new_available }}</p>
+    <p class="tile-label">new available</p>
+  </div>
+  <div class="tile panel">
+    <p class="tile-number">{{ streak }}{% if streak %} <span aria-hidden="true">🔥</span>{% endif %}</p>
+    <p class="tile-label">day streak</p>
+  </div>
+  <div class="tile panel">
+    <p class="tile-number">{{ reviews_recent }}</p>
+    <p class="tile-label">reviews in the last 7 days</p>
+  </div>
+</section>
+
+<section class="panel chart-panel" aria-labelledby="chart-title">
+  <h2 id="chart-title">Reviews per day · last 30 days</h2>
+  {#- dashboard.js fills this from /api/stats/daily?days=30 (an SVG bar chart + a table for
+      screen readers). Without JavaScript the message below stays. #}
+  <div id="daily-chart" class="chart" data-days="30">
+    <p class="muted">Loading chart…</p>
+  </div>
+</section>
+
+<section class="stats-row">
+  <div class="panel">
+    <h2>Retention · 30 days</h2>
+    {% if retention is none %}
+      <p class="muted">Not enough data yet. Retention appears after 20 reviews of cards you've already learned ({{ retention_reviews }} so far).</p>
+    {% else %}
+      <p class="tile-number">{{ retention }}%</p>
+      <p class="muted">of {{ retention_reviews }} reviews of learned cards were Good or Easy.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Hardest cards · 30 days</h2>
+    {% if hardest %}
+      <ol class="hardest-list">
+        {% for card in hardest %}
+          <li>
+            <a href="/cards/{{ card.id }}/edit" class="card-text">{{ card.front }}</a>
+            <span class="muted">· {{ card.deck_name }} · {{ card.agains }} × Again</span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="muted">No cards answered “Again” in the last 30 days.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section aria-labelledby="dash-decks-title">
+  <div class="page-head">
+    <h2 id="dash-decks-title">Your decks</h2>
+    <a class="btn btn-ghost" href="/decks">Manage decks</a>
+  </div>
+  {% if decks %}
+    <ul class="deck-list" role="list">
+      {% for deck in decks %}
+        <li class="deck-row panel">
+          <div class="deck-main">
+            <h3 class="deck-name"><a href="/decks/{{ deck.id }}">{{ deck.name }}</a></h3>
+            <p class="deck-counts"><span><strong>{{ deck.due }}</strong> due</span><span><strong>{{ deck.new }}</strong> new</span></p>
+          </div>
+          <a class="btn btn-primary" href="/decks/{{ deck.id }}/study"
+             aria-label="Study {{ deck.name }}, {{ deck.due }} due">Study · {{ deck.due }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty-state panel">
+      <p>You don't have any decks yet.</p>
+      <a class="btn btn-primary" href="/decks#new-deck">Create your first deck</a>
+    </div>
+  {% endif %}
+</section>
 {% endblock %}
+{% block scripts %}<script src="/static/js/dashboard.js" defer></script>{% endblock %}
