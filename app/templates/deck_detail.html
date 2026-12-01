@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field, textarea with context %}
+{% block title %}{{ deck.name }} · Recall{% endblock %}
+{% block content %}
+<p><a href="/decks">← All decks</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>{{ deck.name }}</h1>
+    {% if deck.description %}<p class="muted">{{ deck.description }}</p>{% endif %}
+  </div>
+  <a class="btn btn-primary" href="/decks/{{ deck.id }}/study">Study · {{ deck.due }} due</a>
+</div>
+
+<p class="deck-counts">
+  <span><strong>{{ deck.due }}</strong> due</span>
+  <span><strong>{{ deck.new }}</strong> new</span>
+  <span><strong>{{ deck.total }}</strong> {{ "card" if deck.total == 1 else "cards" }}</span>
+</p>
+
+{#- Cards (list, search, add) arrive in P7. -#}
+
+<details class="panel deck-settings"{% if editing or errors.name or errors.description %} open{% endif %}>
+  <summary>Rename or edit description</summary>
+  <form method="post" action="/decks/{{ deck.id }}/edit" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    {{ field("name", "Name", values.name, errors.name, required=True, maxlength=80) }}
+    {{ textarea("description", "Description (optional)", values.description, errors.description,
+                rows=2, maxlength=300) }}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+</details>
+
+<details class="panel deck-settings danger-zone"{% if errors.confirm %} open{% endif %}>
+  <summary>Delete this deck</summary>
+  <form method="post" action="/decks/{{ deck.id }}/delete" class="stack">
+    {{ csrf_field() }}
+    <p>This permanently deletes <strong>{{ deck.name }}</strong>, its {{ deck.total }}
+      {{ "card" if deck.total == 1 else "cards" }} and all of their review history.</p>
+    <div class="field checkbox-field{% if errors.confirm %} has-error{% endif %}">
+      <input type="checkbox" id="f-confirm" name="confirm" value="yes" required
+             {%- if errors.confirm %} aria-invalid="true" aria-describedby="f-confirm-error"{% endif %}>
+      <label for="f-confirm">Yes, delete this deck and everything in it</label>
+      {% if errors.confirm %}<p class="field-error" id="f-confirm-error">{{ errors.confirm }}</p>{% endif %}
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-danger">Delete deck</button></div>
+  </form>
+</details>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}

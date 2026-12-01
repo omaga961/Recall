@@ -51,3 +51,39 @@ def login(
 
 def logout(client: TestClient) -> Response:
     return post_form(client, "/logout", {}, token_from="/dashboard")
+
+
+class CountingConnection:
+    """Wraps a connection and counts execute() calls, to prove a page doesn't run N+1 queries.
+
+    Everything else (transaction(), rollback(), ...) is passed straight through.
+    """
+
+    def __init__(self, conn) -> None:
+        self._conn = conn
+        self.count = 0
+
+    def execute(self, *args, **kwargs):
+        self.count += 1
+        return self._conn.execute(*args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+def user_id(conn, email: str = "sara@example.com") -> int:
+    return conn.execute("SELECT id FROM users WHERE email = %s", (email,)).fetchone()["id"]
+
+
+def make_deck(conn, owner_id: int, name: str = "Biology", description: str = "") -> int:
+    return conn.execute(
+        "INSERT INTO decks (user_id, name, description) VALUES (%s, %s, %s) RETURNING id",
+        (owner_id, name, description),
+    ).fetchone()["id"]
+
+
+def make_card(conn, deck_id: int, front: str = "Q", back: str = "A", due_on=None) -> int:
+    return conn.execute(
+        "INSERT INTO cards (deck_id, front, back, due_on) VALUES (%s, %s, %s, %s) RETURNING id",
+        (deck_id, front, back, due_on),
+    ).fetchone()["id"]

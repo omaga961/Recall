@@ -46,3 +46,12 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Rejected by the permission system, rightly:** a cleanup command that force-killed every `python.exe`. It was replaced by stopping the one server by its PID.
 - **Caught during review:** an f-string column list in `repo/users.py` was rewritten as literal SQL, to keep the "no f-strings near execute(" audit clean.
 - **Owner to-do before the defence:** explain CSRF to a non-programmer and point at `csrf_protect`; explain why unknown emails still hash a dummy password; explain SameSite=Lax versus the token.
+
+## P6 · Decks (F2) and the first authorisation tests
+- **Author:** Claude (CSS and templates at AI level 4; the SQL at level 3, where the owner must be able to explain every clause).
+- **Planted-bug check** (6 bugs): `user_id` filter dropped from get (3 tests fail), from update (3) and from the list (1); `COUNT(*)` instead of `COUNT(c.id)`, which counts an empty deck as 1 card (1); `<` instead of `<=` for due, a §25 defence bug (2); `user_id` dropped from **delete** initially **survived**.
+  - **Why it survived:** the route checks ownership with `get_with_counts` first, so the unsafe DELETE never runs over HTTP.
+  - **Fix:** repo-level authorisation tests, so every query protects itself even if a future route forgets its check (defence in depth).
+- **Caught during review, again:** an f-string in a test's SQL (with a `noqa`). Replaced with `psycopg.sql.Identifier`. A grep for `execute(f"` across `app/` and `tests/` now finds nothing.
+- **Query budget:** a `CountingConnection` test proves `/decks` with 30 decks runs exactly 2 queries: the user, plus one query for every deck and its counts.
+- **Kept:** ids above BIGINT range return a clean 404 instead of a Postgres "out of range" 500. The delete confirmation is a required checkbox rather than an extra GET page.

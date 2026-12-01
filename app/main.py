@@ -19,7 +19,7 @@ from app.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.routes import auth, pages
+from app.routes import auth, decks, pages
 from app.security import csrf_protect
 from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
@@ -88,6 +88,7 @@ def create_app() -> FastAPI:
 
     app.include_router(pages.router)
     app.include_router(auth.router)
+    app.include_router(decks.router)
     return app
 
 
