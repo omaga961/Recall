@@ -25,6 +25,12 @@
     {{ csrf_field() }}
     {{ textarea("front", "Front (question)", card_values.front, card_errors.front, rows=2,
                 required=True, maxlength=500, autofocus=focus_front or None) }}
+    {#- Look up: lookup.js asks /api/dictionary/{word} and fills the back for you to edit. #}
+    <div class="lookup-row" data-lookup>
+      <button type="button" class="btn btn-small" data-lookup-button>Look up definition</button>
+      <span class="muted lookup-credit">Definitions from Free Dictionary API</span>
+      <p class="lookup-status muted" data-lookup-status role="status" aria-live="polite"></p>
+    </div>
     {{ textarea("back", "Back (answer)", card_values.back, card_errors.back, rows=3,
                 required=True, maxlength=2000) }}
     {{ field("hint", "Hint (optional)", card_values.hint, card_errors.hint, maxlength=200) }}
@@ -115,4 +121,7 @@
   </form>
 </details>
 {% endblock %}
-{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}
+{% block scripts %}
+<script src="/static/js/forms.js" defer></script>
+<script src="/static/js/lookup.js" defer></script>
+{% endblock %}

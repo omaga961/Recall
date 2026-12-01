@@ -333,6 +333,10 @@ textarea { resize: vertical; }
 .schedule-grid dd { margin: 0; font-weight: 600; }
 .delete-card { margin-top: var(--space-4); }
 
+.lookup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: calc(-1 * var(--space-2)); }
+.lookup-status { margin: 0; font-size: 0.9rem; min-height: 1.2em; flex-basis: 100%; }
+.lookup-credit { font-size: 0.8rem; }
+
 /* ---- Study ----------------------------------------------------------------------------------- */
 
 .study { max-width: 40rem; margin-inline: auto; }
