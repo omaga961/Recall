@@ -20,7 +20,10 @@
 
 {# ---- Add a card ---------------------------------------------------------------------- #}
 <section class="panel add-card" id="add-card" aria-labelledby="add-card-title">
-  <h2 id="add-card-title">Add a card</h2>
+  <div class="page-head">
+    <h2 id="add-card-title">Add a card</h2>
+    <a class="btn btn-small" href="/decks/{{ deck.id }}/generate">Generate cards from notes (AI)</a>
+  </div>
   <form method="post" action="/decks/{{ deck.id }}/cards" class="stack card-form" data-disable-on-submit>
     {{ csrf_field() }}
     {{ textarea("front", "Front (question)", card_values.front, card_errors.front, rows=2,

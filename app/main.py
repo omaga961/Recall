@@ -19,7 +19,7 @@ from app.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.routes import auth, cards, decks, dictionary, pages, study
+from app.routes import auth, cards, decks, dictionary, generate, pages, study
 from app.security import csrf_protect
 from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
@@ -93,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(cards.router)
     app.include_router(study.router)
     app.include_router(dictionary.router)
+    app.include_router(generate.router)
     return app
 
 

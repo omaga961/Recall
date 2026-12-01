@@ -29,6 +29,22 @@ from app.main import app as main_app
 from app.migrate import migrate
 
 
+class NoCommitConnection:
+    """The test connection as the app sees it. A few code paths commit in the middle of a
+    request (the AI quota reservation); here commit() is a no-op, so everything still rolls
+    back at the end of the test. Everything else is passed straight through."""
+
+    def __init__(self, conn: psycopg.Connection) -> None:
+        self._conn = conn
+        self.commits = 0
+
+    def commit(self) -> None:
+        self.commits += 1
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
 class FakeClock:
     def __init__(self, now: datetime) -> None:
         self.now = now
@@ -74,13 +90,14 @@ def clock() -> FakeClock:
 @pytest.fixture
 def make_client(conn: psycopg.Connection, clock: FakeClock) -> Iterator[Callable[..., TestClient]]:
     touched: list[FastAPI] = []
+    app_conn = NoCommitConnection(conn)
 
     def _health() -> bool:
         conn.execute("SELECT 1")
         return True
 
     def _make(application: FastAPI = main_app) -> TestClient:
-        application.dependency_overrides[get_conn] = lambda: conn
+        application.dependency_overrides[get_conn] = lambda: app_conn
         application.dependency_overrides[database_is_up] = _health
         application.dependency_overrides[get_now] = lambda: clock.now
         touched.append(application)
