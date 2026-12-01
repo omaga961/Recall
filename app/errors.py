@@ -7,7 +7,7 @@
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.templating import render
@@ -34,6 +34,10 @@ class AppError(Exception):
         self.status_code = status_code
         self.code = code
         self.message = message
+
+
+class LoginRequired(Exception):
+    """Raised by require_user on a page route when nobody is logged in."""
 
 
 def is_api(request: Request) -> bool:
@@ -78,9 +82,15 @@ async def _app_error(request: Request, exc: AppError) -> Response:
     return error_response(request, exc.status_code, exc.code, exc.message)
 
 
+async def _login_required(_request: Request, _exc: LoginRequired) -> Response:
+    # 303 See Other: the browser follows it with a GET, whatever the original method was.
+    return RedirectResponse("/login", status_code=303)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Unhandled exceptions (500s) are handled in RequestContextMiddleware instead, so they can
     be logged with the request id and still pass through the security-headers middleware."""
     app.add_exception_handler(StarletteHTTPException, _http_exception)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(AppError, _app_error)
+    app.add_exception_handler(LoginRequired, _login_required)

@@ -54,6 +54,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if self.hsts:
             # Production only: tell browsers to always use HTTPS for this site.
             headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if getattr(request.state, "user_id", None) is not None:
+            # Private pages must not be stored anywhere, so after logging out the Back button
+            # can't show them again from the browser's cache.
+            headers["Cache-Control"] = "no-store"
         return response
 
 

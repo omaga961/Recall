@@ -253,6 +253,12 @@ textarea { resize: vertical; }
 
 .empty-state { text-align: center; padding: var(--space-6) var(--space-4); }
 
+/* ---- Auth pages ------------------------------------------------------------------------------ */
+
+.auth-card { max-width: 28rem; margin-inline: auto; }
+.auth-card form.stack { max-width: none; }
+.auth-switch { margin: var(--space-4) 0 0; }
+
 /* ---- Landing --------------------------------------------------------------------------------- */
 
 .hero { padding-block: var(--space-6) var(--space-5); max-width: 40rem; }

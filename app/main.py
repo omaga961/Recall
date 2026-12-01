@@ -6,10 +6,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.responses import Response
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.db import database_is_up, pool
@@ -19,7 +19,9 @@ from app.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.templating import render
+from app.routes import auth, pages
+from app.security import csrf_protect
+from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -50,10 +52,26 @@ def create_app() -> FastAPI:
     # No interactive API docs: the JSON API exists only for our own JavaScript, and in
     # production the docs would just advertise the attack surface.
     app = FastAPI(
-        title="Recall", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+        title="Recall",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # Applied to EVERY route, so no POST handler can forget the CSRF check. It does
+        # nothing for GET/HEAD requests.
+        dependencies=[Depends(csrf_protect)],
     )
 
     # add_middleware wraps what is already there, so the LAST one added runs FIRST.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,  # signs the cookie so it can't be forged or edited
+        session_cookie=SESSION_COOKIE,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        same_site="lax",  # not sent on cross-site POSTs: a first layer against CSRF
+        https_only=settings.is_production,  # Secure flag: never sent over plain HTTP
+        # HttpOnly is always set by SessionMiddleware: page JavaScript can't read the cookie.
+    )
     app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
@@ -68,11 +86,8 @@ def create_app() -> FastAPI:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ok"})
 
-    @app.get("/")
-    def landing(request: Request) -> Response:
-        # From P5, logged-in visitors are redirected to the dashboard instead.
-        return render(request, "landing.html")
-
+    app.include_router(pages.router)
+    app.include_router(auth.router)
     return app
 
 

@@ -4,24 +4,37 @@
   migrations, so tests always see exactly the schema production will have.
 - `conn` (per test): one connection inside a transaction that is ROLLED BACK at the end, so
   every test starts from an empty database and the suite stays fast.
-- `client`: a TestClient whose database dependencies use that same `conn`.
+- `clock`: a fake clock; tests move time with `clock.now = ...` or `clock.advance(...)`.
+- `make_client(app)` / `client`: TestClients whose database and clock dependencies use the
+  fixtures above.
 
 Tests that don't request these fixtures (scheduler, clock) never touch a database.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
+from app.clock import get_now
 from app.config import settings
 from app.db import database_is_up, get_conn
-from app.main import app
+from app.main import app as main_app
 from app.migrate import migrate
+
+
+class FakeClock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def advance(self, **kwargs: float) -> None:
+        self.now += timedelta(**kwargs)
 
 
 @pytest.fixture(scope="session")
@@ -54,18 +67,36 @@ def conn(test_db_url: str) -> Iterator[psycopg.Connection]:
 
 
 @pytest.fixture
-def client(conn: psycopg.Connection) -> Iterator[TestClient]:
+def clock() -> FakeClock:
+    return FakeClock(datetime(2026, 12, 1, 12, 0, tzinfo=UTC))
+
+
+@pytest.fixture
+def make_client(conn: psycopg.Connection, clock: FakeClock) -> Iterator[Callable[..., TestClient]]:
+    touched: list[FastAPI] = []
+
     def _health() -> bool:
         conn.execute("SELECT 1")
         return True
 
-    app.dependency_overrides[get_conn] = lambda: conn
-    app.dependency_overrides[database_is_up] = _health
-    try:
+    def _make(application: FastAPI = main_app) -> TestClient:
+        application.dependency_overrides[get_conn] = lambda: conn
+        application.dependency_overrides[database_is_up] = _health
+        application.dependency_overrides[get_now] = lambda: clock.now
+        touched.append(application)
         # Not used as a context manager, so the lifespan (which opens the real pool) never runs.
-        yield TestClient(app)
+        return TestClient(application)
+
+    try:
+        yield _make
     finally:
-        app.dependency_overrides.clear()
+        for application in touched:
+            application.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(make_client: Callable[..., TestClient]) -> TestClient:
+    return make_client()
 
 
 @pytest.fixture
