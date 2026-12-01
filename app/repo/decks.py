@@ -76,3 +76,12 @@ def delete(conn: Connection, deck_id: int, user_id: int) -> bool:
     """Deletes the deck; its cards and their reviews go with it (ON DELETE CASCADE)."""
     cursor = conn.execute("DELETE FROM decks WHERE id = %s AND user_id = %s", (deck_id, user_id))
     return cursor.rowcount == 1
+
+
+def get_owned(conn: Connection, deck_id: int, user_id: int) -> dict[str, Any] | None:
+    """Just the deck's id and name (no counts), when only ownership matters."""
+    if not 0 < deck_id <= MAX_ID:
+        return None
+    return conn.execute(
+        "SELECT id, name FROM decks WHERE id = %s AND user_id = %s", (deck_id, user_id)
+    ).fetchone()

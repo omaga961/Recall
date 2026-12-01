@@ -60,3 +60,16 @@ Each entry records the options considered and why one was chosen. Numbering foll
 
 ## D6 · Lenient pagination
 - **Decision:** `?page=` is read as text. Anything that isn't a positive whole number means page 1, and a number past the end shows the last page. No input ever produces a 422 or an empty page.
+
+## D-IDX · The (deck_id, due_on) index, measured with EXPLAIN ANALYZE
+- **Setup:** 200 decks × 1,000 cards (200,000 rows) in the local Postgres 18, inside a transaction that was rolled back. The query was the study queue's "due cards in one deck" query.
+- **Without the index** (the schema as of 0003): `Parallel Seq Scan on cards`. Every row was read and about 200,000 were discarded by the filter. **52.8 ms.**
+- **With `cards_deck_due_idx`** (0004): `Index Scan using cards_deck_due_idx`, with both conditions (`deck_id = …` and `due_on <= …`) as the index condition, touching only the 247 matching rows. The rows also come out already sorted by `due_on`, so the sort is nearly free. **1.6 ms.**
+- **Conclusion:** about 33× faster at this size, and the gap grows with the table, because the scan is linear and the index lookup isn't. The column order matters: `deck_id` (equality) first, `due_on` (range) second.
+
+## D10–D12 · Study-session behaviour the spec leaves open
+- **D10:** "Again" re-queues the card in the browser **with the new version from the review response** (and fresh previews), so grading it a second time in the same session isn't rejected as stale.
+- **D11:** a 409 (the card changed in another tab) → "This card changed in another tab. It was skipped." and the session continues.
+- **D12:** a 404 during review (card or deck deleted elsewhere) → "This card no longer exists. It was skipped." A 404 on the queue → "This deck no longer exists."
+- **D13:** the queue response adds `next_due_on`, so an empty deck can say "Next card due in 3 days".
+- **Double-click protection, three layers:** buttons are disabled while a request is in flight; the row is locked with `SELECT … FOR UPDATE` so the second request waits; then the version check (and, behind it, `UPDATE … WHERE version = expected`) answers 409. Tests prove that each server layer works on its own.
