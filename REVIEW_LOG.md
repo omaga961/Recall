@@ -17,3 +17,13 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Kept:** `valid_timezone` checks membership in `available_timezones()` instead of trying `ZoneInfo(name)`, because Windows' case-insensitive filesystem accepts `asia/beirut`, and path-like names should never reach the filesystem.
 - **Deferred:** the "card due on the 19th is in Beirut's queue and not LA's" check is covered here at the date level; the end-to-end SQL version lands in `test_study_api.py` (P8).
 - **Owner to-do before the defence:** explain why a review at 00:30 in Beirut counts toward that local day, and where `local_date` is decided (`user_today`, called by the review route in P8).
+
+## P3 · Migrations, connection pool, test database, CI
+- **Author:** Claude (DECISIONS.md D1).
+- **Checks:** dev database migrated (4 files), then rerun → "nothing to apply". `/healthz` was checked against the real pool: 200, then 503 with the database container stopped, then 200 again after restart. The suite has 106 tests.
+- **Design kept:**
+  - The runner connects with `autocommit=True`, so every `conn.transaction()` is a real BEGIN…COMMIT per file. With the default (non-autocommit) mode, each file would be a savepoint inside one outer transaction, and one failure would also undo files that had succeeded earlier in the same run.
+  - In tests, the `conn` fixture runs `SELECT 1` first so the outer transaction is already open. App code's `conn.transaction()` then becomes a savepoint and can never commit test data.
+- **Caught during review:** an f-string building a table name in `test_schema.py`. The spec's rule "no SQL built from strings anywhere" includes tests, so it now uses `psycopg.sql.Identifier`.
+- **Open item for P11:** the AI quota reservation commits in the middle of a request. The test fixture will need to keep that inside the rollback (a savepoint-based override) when that phase lands.
+- **Deferred to P8:** EXPLAIN on the queue query before and after `0004`. It needs realistic data to mean anything.

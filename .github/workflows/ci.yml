@@ -1,0 +1,76 @@
+# Runs on every push and every pull request to main (spec §20).
+# Needs no secrets: every external service (dictionary API, LLM) is faked in the tests.
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18 # same major version as production (Neon) — DECISIONS.md D28
+        env:
+          POSTGRES_USER: recall
+          POSTGRES_PASSWORD: recall
+          POSTGRES_DB: recall
+        ports:
+          - 5432:5432
+        # Steps start only once Postgres reports healthy.
+        options: >-
+          --health-cmd "pg_isready -U recall -d recall"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql://recall:recall@localhost:5432/recall
+      TEST_DATABASE_URL: postgresql://recall:recall@localhost:5432/recall_test
+      SECRET_KEY: ci-only-value-not-a-secret
+      LLM_API_KEY: ""
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14" # same as the Docker image — DECISIONS.md D29
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Create the test database
+        run: psql "$DATABASE_URL" -c "CREATE DATABASE recall_test"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Apply migrations
+        # A broken migration fails here instead of in production.
+        run: python -m app.migrate
+
+      - name: Tests
+        run: pytest
+
+      - name: Audit dependencies for known vulnerabilities
+        run: pip-audit -r requirements.txt
