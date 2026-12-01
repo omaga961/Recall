@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field, textarea with context %}
+{% block title %}Your decks · Recall{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Your decks</h1>
+  {% if decks %}<a class="btn btn-primary" href="#new-deck">New deck</a>{% endif %}
+</div>
+
+{% if decks %}
+  <ul class="deck-list" role="list">
+    {% for deck in decks %}
+      <li class="deck-row panel">
+        <div class="deck-main">
+          <h2 class="deck-name"><a href="/decks/{{ deck.id }}">{{ deck.name }}</a></h2>
+          {% if deck.description %}<p class="muted deck-description">{{ deck.description }}</p>{% endif %}
+          <p class="deck-counts">
+            <span><strong>{{ deck.due }}</strong> due</span>
+            <span><strong>{{ deck.new }}</strong> new</span>
+            <span><strong>{{ deck.total }}</strong> {{ "card" if deck.total == 1 else "cards" }}</span>
+          </p>
+        </div>
+        <a class="btn" href="/decks/{{ deck.id }}/study"
+           aria-label="Study {{ deck.name }}, {{ deck.due }} due">Study · {{ deck.due }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="empty-state panel">
+    <h2>No decks yet</h2>
+    <p class="muted">A deck groups cards on one subject, like <em>Biology – Cells</em> or <em>French verbs</em>.</p>
+    <a class="btn btn-primary" href="#new-deck">Create your first deck</a>
+  </div>
+{% endif %}
+
+<section class="panel new-deck" id="new-deck" aria-labelledby="new-deck-title">
+  <h2 id="new-deck-title">New deck</h2>
+  <form method="post" action="/decks" class="stack" data-disable-on-submit>
+    {{ csrf_field() }}
+    {{ field("name", "Name", values.name, errors.name, required=True, maxlength=80) }}
+    {{ textarea("description", "Description (optional)", values.description, errors.description,
+                rows=2, maxlength=300) }}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create deck</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/forms.js" defer></script>{% endblock %}
