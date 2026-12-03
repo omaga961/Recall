@@ -53,7 +53,9 @@ def add_card(
     cards.create(conn, deck_id, user["id"], card.front, card.back, card.hint)
     flash(request, "Card added.")
     # The "add another" flow: back to an empty form with the cursor in the front field.
-    return redirect(f"/decks/{deck_id}?added=1#add-card")
+    # No #fragment in this URL: Chrome ignores autofocus (and drops script-set focus) when
+    # the URL has one. Focusing the field scrolls it into view anyway. Found in P16.
+    return redirect(f"/decks/{deck_id}?added=1")
 
 
 @router.get("/cards/{card_id:int}/edit")

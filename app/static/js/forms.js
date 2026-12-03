@@ -2,6 +2,13 @@
 "use strict";
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Safety net for the autofocus attribute (e.g. the "add another" flow), which some
+  // browsers skip in some situations, such as a URL ending in a #fragment.
+  const autofocus = document.querySelector("[autofocus]");
+  if (autofocus && document.activeElement !== autofocus) {
+    autofocus.focus();
+  }
+
   // Preselect the browser's time zone in the register form, if it's one we offer.
   const zoneSelect = document.querySelector("select[data-detect-timezone]");
   if (zoneSelect) {

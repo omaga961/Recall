@@ -267,9 +267,12 @@
       (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     if (typing || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
 
-    if (event.code === "Space" && session.current && !session.revealed) {
-      event.preventDefault(); // don't scroll the page
-      reveal();
+    if (event.code === "Space" && session.current) {
+      // While a card is on screen, Space only ever means "show answer". After the reveal,
+      // focus sits on the Good button, and the browser's default "Space clicks the focused
+      // button" would silently grade the card on a double-tap. Found in the P16 browser pass.
+      event.preventDefault(); // also stops the page from scrolling
+      if (!session.revealed) reveal();
     } else if (GRADE_KEYS[event.key] && session.revealed) {
       event.preventDefault();
       grade(GRADE_KEYS[event.key]);

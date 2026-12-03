@@ -9,11 +9,13 @@
   --surface: #ffffff;
   --fg: #0f172a;              /* on --bg: 16:1 */
   --muted: #475569;           /* on --bg: 7.2:1 */
-  --border: #cbd5e1;
+  --border: #cbd5e1;          /* decorative lines and panel edges (exempt from 3:1) */
+  --control-border: #64748b;  /* form controls and buttons: 4.8:1, meets WCAG 1.4.11 */
   --danger: #b91c1c;          /* on white: 6.5:1 */
   --danger-soft: #fef2f2;
   --success: #047857;
-  --focus: #f59e0b;
+  --focus: #b45309;           /* focus outline: 4.9:1 on --bg (amber #f59e0b was 2.05:1) */
+  --on-accent: #ffffff;       /* text on --accent and --danger buttons */
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -46,6 +48,9 @@
     --fg: #e2e8f0;
     --muted: #94a3b8;
     --border: #334155;
+    --control-border: #8494a9;
+    --focus: #f59e0b;
+    --on-accent: #0b1120;
     --danger: #f87171;
     --danger-soft: #2a1215;
     --success: #34d399;
@@ -55,6 +60,11 @@
 /* ---- Base ---------------------------------------------------------------------------- */
 
 *, *::before, *::after { box-sizing: border-box; }
+
+/* The hidden attribute must always win. Without this, a component rule such as
+   `.study-card { display: flex }` overrides it, and "hidden" elements stay on screen
+   (found in the P16 browser pass: an empty card frame and grade buttons before reveal). */
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -151,7 +161,7 @@ nav a, .link-button {
   text-decoration: none;
 }
 nav a:hover, .link-button:hover { color: var(--accent); }
-nav .btn { color: #fff; margin-left: var(--space-2); }
+nav .btn { color: var(--on-accent); margin-left: var(--space-2); }
 
 .inline-form { display: inline; margin: 0; }
 
@@ -179,7 +189,7 @@ nav .btn { color: #fff; margin-left: var(--space-2); }
   min-height: var(--tap);
   min-width: var(--tap);
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-small);
   background: var(--surface);
   color: var(--fg);
@@ -191,19 +201,18 @@ nav .btn { color: #fff; margin-left: var(--space-2); }
 .btn:hover { border-color: var(--accent); color: var(--fg); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 
 .btn-ghost { background: transparent; }
 
-.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-.btn-danger:hover { filter: brightness(1.1); color: #fff; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn-danger:hover { filter: brightness(1.1); color: var(--on-accent); }
 
-.btn-small { min-height: 36px; padding: var(--space-1) var(--space-3); font-size: 0.9rem; }
+/* Small buttons keep a 44 px target on phones (thumbs); they shrink only on wide screens. */
+.btn-small { padding: var(--space-1) var(--space-3); font-size: 0.9rem; }
+@media (min-width: 40rem) { .btn-small { min-height: 36px; } }
 
-@media (prefers-color-scheme: dark) {
-  .btn-primary, .btn-primary:hover, nav .btn { color: #0b1120; }
-}
 
 /* ---- Forms --------------------------------------------------------------------------------- */
 
@@ -218,7 +227,7 @@ input[type="number"], select, textarea {
   width: 100%;
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-small);
   background: var(--surface);
   color: var(--fg);
@@ -399,7 +408,7 @@ kbd {
 .tile-label { margin: var(--space-1) 0 0; color: var(--muted); font-size: 0.9rem; }
 
 .chart-panel { margin-bottom: var(--space-4); }
-.chart { min-height: 8rem; }
+.chart { aspect-ratio: 600 / 160; }  /* reserves exactly the chart's space while it loads */
 .chart-svg { width: 100%; height: auto; display: block; }
 .chart-bar { fill: var(--accent); opacity: 0.75; }
 .chart-bar:hover { opacity: 1; }

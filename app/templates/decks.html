@@ -20,8 +20,7 @@
             <span><strong>{{ deck.total }}</strong> {{ "card" if deck.total == 1 else "cards" }}</span>
           </p>
         </div>
-        <a class="btn" href="/decks/{{ deck.id }}/study"
-           aria-label="Study {{ deck.name }}, {{ deck.due }} due">Study · {{ deck.due }}</a>
+        <a class="btn" href="/decks/{{ deck.id }}/study">Study · {{ deck.due }}<span class="visually-hidden"> due in {{ deck.name }}</span></a>
       </li>
     {% endfor %}
   </ul>
