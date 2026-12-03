@@ -262,15 +262,16 @@ def main(base: str) -> int:
 
         # 9 · Error leaks: a NUL byte, which Postgres TEXT can't store
         r = alice.post("/decks", data={"name": "nul\x00byte", "csrf_token": token(alice, "/decks")})
-        leak = any(w in r.text for w in ("Traceback", "psycopg", "NUL", "0x00"))
+        # Internals that must never reach the user (the friendly message may say "NUL").
+        leak = any(w in r.text for w in ("Traceback", "psycopg", "DataError", "0x00"))
         rid = re.search(r"<code>([0-9a-f]{8})</code>", r.text)
         check(
             "9 Error leaks",
-            "deck name containing a NUL byte",
+            "deck name containing a NUL byte (500 before the P15 fix)",
             f"{r.status_code}"
             + (f", error id {rid.group(1)}" if rid else "")
             + (", LEAKS DETAILS" if leak else ""),
-            r.status_code in (400, 500) and not leak,
+            r.status_code == 400 and not leak,
         )
 
         # 11 · Uploads

@@ -139,3 +139,8 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Deploys:** Render builds the `Dockerfile` from `main` on every merge. Branch protection means only CI-green code gets there. Migrations run in the container's start command, so a failed migration fails the deploy and the previous version keeps serving.
 - **Secrets:** `SECRET_KEY` (newly generated, different from development) and `DATABASE_URL` exist only in Render's environment settings; they were passed in by a script and never printed or committed. `LLM_API_KEY` isn't set yet, so the generator answers "unavailable" (§14 graceful fallback) until it is.
 - **Known cost of the free plan:** the app sleeps after 15 minutes idle, and the first request takes about a minute (noted in the README and RUNBOOK).
+
+## D-HOST (follow-up) · Auto-deploy needs Render's GitHub App
+- **Found on 2026-12-03:** the service was created from the repo's public URL, which lets Render *build* it but gives Render no way to hear about new commits. The merges of #14 and #15 were never deployed automatically (auto-deploy showed "on", yet the only deploy was the first one).
+- **Interim:** deploys are triggered with `render deploys create srv-dc8ramm1egvs73dar33g --commit <sha> --wait`, run only after a PR has merged with green CI.
+- **Proper fix (owner action):** connect GitHub to Render (install the Render GitHub App on `omaga961/Recall`) so every merge to `main` deploys by itself, as spec §21 step 6 intends. Not done with a CI "deploy hook" secret instead, because the spec requires CI to need no secrets.
