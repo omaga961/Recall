@@ -1,0 +1,19 @@
+# Keep secrets, local state and anything not needed at runtime out of the image.
+.env
+.env.*
+.git
+.github
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+tests
+evals
+scripts
+*.dump
+backups
+*.md
+Recall_Project_Specification.pdf
