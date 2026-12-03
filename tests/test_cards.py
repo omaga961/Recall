@@ -70,7 +70,8 @@ def test_add_card_uses_database_defaults_and_returns_to_an_empty_form(deck, conn
     client, deck_id = deck
     response = add_card(client, deck_id, hint="ATP")
     assert response.status_code == 303
-    assert response.headers["location"] == f"/decks/{deck_id}?added=1#add-card"
+    # No #fragment: Chrome would ignore autofocus (found in the P16 browser pass).
+    assert response.headers["location"] == f"/decks/{deck_id}?added=1"
 
     (card,) = card_rows(conn)
     assert (card["front"], card["back"], card["hint"]) == ("What makes ATP?", "Mitochondria", "ATP")

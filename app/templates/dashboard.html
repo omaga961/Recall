@@ -72,8 +72,7 @@
             <h3 class="deck-name"><a href="/decks/{{ deck.id }}">{{ deck.name }}</a></h3>
             <p class="deck-counts"><span><strong>{{ deck.due }}</strong> due</span><span><strong>{{ deck.new }}</strong> new</span></p>
           </div>
-          <a class="btn btn-primary" href="/decks/{{ deck.id }}/study"
-             aria-label="Study {{ deck.name }}, {{ deck.due }} due">Study · {{ deck.due }}</a>
+          <a class="btn btn-primary" href="/decks/{{ deck.id }}/study">Study · {{ deck.due }}<span class="visually-hidden"> due in {{ deck.name }}</span></a>
         </li>
       {% endfor %}
     </ul>

@@ -1,0 +1,2 @@
+# Optional: the real-browser quality pass (scripts/ui_check.py). Not used by CI.
+playwright==1.65.3
