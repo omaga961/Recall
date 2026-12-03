@@ -129,3 +129,13 @@ Each entry records the options considered and why one was chosen. Numbering foll
 
 ## D-SQL · A test enforces "no SQL built from strings"
 - `tests/test_no_string_sql.py` parses every Python file in the project and fails if any `execute(...)` call gets SQL built with an f-string, `%` or `+`. It was added after the same mistake (an f-string table name in a test) was caught by hand three times (P6, P7, P13), so the rule no longer depends on remembering it.
+
+## D-HOST · Hosting: Render (app) + Neon (database)
+- **Options for the database:** (a) Render's own free Postgres; (b) SQLite on the Render instance; (c) Neon's free Postgres.
+- **Decision:** (c) Neon.
+- **Why:** Render's free Postgres **expires 30 days after creation**. SQLite on Render's free web service would be **wiped on every deploy or restart**, because the disk isn't persistent, so every user's data would vanish. Neon's free plan has no time limit and 1 GB of storage. Its compute sleeps when idle and wakes in well under a second, and it keeps the data independent of the app server.
+- **Region:** the Render service runs in **Ohio**, the same AWS region (us-east-2) as the Neon project, so each query stays inside one region.
+- **Connection:** Neon's **pooled** endpoint with `sslmode=require` (`DATABASE_URL`), with server-side prepared statements off (D30).
+- **Deploys:** Render builds the `Dockerfile` from `main` on every merge. Branch protection means only CI-green code gets there. Migrations run in the container's start command, so a failed migration fails the deploy and the previous version keeps serving.
+- **Secrets:** `SECRET_KEY` (newly generated, different from development) and `DATABASE_URL` exist only in Render's environment settings; they were passed in by a script and never printed or committed. `LLM_API_KEY` isn't set yet, so the generator answers "unavailable" (§14 graceful fallback) until it is.
+- **Known cost of the free plan:** the app sleeps after 15 minutes idle, and the first request takes about a minute (noted in the README and RUNBOOK).

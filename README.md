@@ -4,7 +4,13 @@
 
 A spaced-repetition flashcard web app: it works out when you are about to forget something, then asks you about it at that point.
 
-> 🚧 Work in progress. Screenshots, the live link, the CI badge and architecture notes arrive in later phases.
+**Live:** https://recall-w3k7.onrender.com
+
+**Try it without signing up:** log in as `demo@recall.test` with the password `recall-demo-4d48400d54`. It's a demo account with two decks and three weeks of study history, and this password is used nowhere else. Please don't change it.
+
+> ⏳ **First visit slow?** Recall runs on Render's free plan, which puts the app to sleep after 15 minutes without traffic. The first request then takes about a minute to wake it; after that it's fast.
+
+> 🚧 Screenshots and the architecture diagram arrive in the final documentation phase.
 
 ## Local setup
 
