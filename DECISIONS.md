@@ -157,3 +157,14 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Neon:** backups use the direct (non-pooled) endpoint, because `pg_dump` needs a real session.
 - **Drill:** 59.9 s from "need to restore" to "logged in on the restored copy"; 95.2 s including the backup (RUNBOOK.md).
 - **Known gap:** backups are manual, so the data at risk is "everything since the last backup". A scheduled job is in IDEAS.md.
+
+## D-DATE · `due_on` is a DATE, not a TIMESTAMPTZ
+- **Options:** (a) `due_on TIMESTAMPTZ`, an exact moment; (b) `due_on DATE`, the user's local calendar day.
+- **Decision:** (b).
+- **Why:** cards are due on a *day*, not at a minute. A card due "tomorrow" should be available from the moment the user's local tomorrow starts, wherever they live. With a DATE, the queue is one comparison, `due_on <= user's today`, where "today" comes from `clock.user_today(tz, now)`. With a timestamp, every query would need "end of the user's local day, converted to UTC", which is easy to get wrong around DST. Every *moment* (`reviewed_at`, `created_at`) is still a TIMESTAMPTZ in UTC. Only the due *day* is a date.
+- **When it would be wrong:** scheduling shorter than a day (e.g. "show again in 10 minutes"), which SM-2 doesn't need. Also, after a user changes time zone, existing due dates stay in their old calendar: at most a day's shift, which we accept.
+
+## D-CI-PROOF · A failing test turns CI red and blocks the merge (spec §20)
+- **Done 2026-12-03:** branch `ci-proof-failing-test` added `assert 1 + 1 == 3` and opened PR #19.
+- **Result:** both runs failed (`FAILED tests/test_ci_proof.py::test_this_fails_on_purpose`, "1 failed, 459 passed"), and GitHub reported the PR's merge state as **`BLOCKED`** (`gh pr view 19 --json mergeStateStatus`), because the required `test` check failed under branch protection.
+- **Evidence:** `docs/screenshots/ci-red-run.png` (the red ✗ run) and `docs/screenshots/ci-red-pr.png` (the PR with its failed commit). GitHub shows the "Merging is blocked" box only to signed-in maintainers. The PR was closed unmerged and the branch deleted.
