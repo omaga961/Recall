@@ -144,3 +144,16 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Found on 2026-12-03:** the service was created from the repo's public URL, which lets Render *build* it but gives Render no way to hear about new commits. The merges of #14 and #15 were never deployed automatically (auto-deploy showed "on", yet the only deploy was the first one).
 - **Interim:** deploys are triggered with `render deploys create srv-dc8ramm1egvs73dar33g --commit <sha> --wait`, run only after a PR has merged with green CI.
 - **Proper fix (owner action):** connect GitHub to Render (install the Render GitHub App on `omaga961/Recall`) so every merge to `main` deploys by itself, as spec §21 step 6 intends. Not done with a CI "deploy hook" secret instead, because the spec requires CI to need no secrets.
+
+## D-HOST (resolved) · Auto-deploy works
+- The owner connected GitHub to Render on 2026-12-03. The merge of PR #17 deployed by itself (`trigger=new_commit`, live in about a minute). Manual deploys are now only for rollbacks.
+
+## D-BACKUP · Backups: pg_dump through Docker, restore only into an empty database
+- **Tooling:** `scripts/backup.sh` and `scripts/restore.sh` run `pg_dump`/`pg_restore` from the `postgres:18` image, so the client version always matches the server. They're not installed locally on purpose.
+- **Safety:**
+  - connection strings travel as environment variables, never as arguments;
+  - backups are refused inside the repo, are written as `.partial` first and verified with `pg_restore --list`, and are deleted on failure;
+  - a restore is refused if the target has any tables.
+- **Neon:** backups use the direct (non-pooled) endpoint, because `pg_dump` needs a real session.
+- **Drill:** 59.9 s from "need to restore" to "logged in on the restored copy"; 95.2 s including the backup (RUNBOOK.md).
+- **Known gap:** backups are manual, so the data at risk is "everything since the last backup". A scheduled job is in IDEAS.md.

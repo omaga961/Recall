@@ -18,6 +18,7 @@ htmlcov/
 
 # Database dumps contain user data — never commit them
 *.dump
+*.dump.partial
 *.sql.gz
 backups/
 
