@@ -120,3 +120,9 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Found and fixed:** six problems, plus a WCAG 2.5.3 label mismatch (details in QUALITY.md). Three were behaviour bugs that every HTTP-level test had missed: a double Space grading a card; autofocus lost after "add another"; `hidden` elements still displayed. The third was visible **only in a screenshot**; every DOM-level check said the element was hidden. A check for that whole class of bug is now part of the browser pass.
 - **Mistakes in my own tooling along the way:** a timing script that expected 200 from a redirect; a checker that read focus before the next page had loaded; one that ignored a deliberate 404; a loop that ended on the wrong condition; deck names that collided with an earlier run's leftovers. Each was diagnosed before being called fixed. One intermittent `fill` timeout was seen once and not reproduced in three later runs.
 - **Still owed by the owner:** the real-phone check (QUALITY.md has the list).
+
+## P17 · Backups, restore and the timed drill (§21)
+- **Author:** Claude. Procedures and results in RUNBOOK.md.
+- **Drill on production:** backup 35.3 s; second Neon database + restore 30.5 s; app up and demo login 29.4 s. **59.9 s restore-to-login, 95.2 s in total.** The restored copy matched production row for row. The drill database was deleted afterwards.
+- **Bugs in my own script, caught in the local rehearsal before production:** the "never write inside the repo" guard compared `C:/…` (from git) with `/c/…` (from the shell) and never triggered. It left an empty `.dump.partial` in a git-ignored `backups/` folder. Fixed by normalising both paths. A failing dump now deletes its partial file, and `*.dump.partial` is ignored everywhere.
+- **Honest limits:** backups are manual (the data at risk is everything since the last one); scheduling is in IDEAS.md.
