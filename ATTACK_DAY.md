@@ -26,7 +26,7 @@
 - **Why the tests missed it:** every test used printable text. "Unusual but valid input" isn't the same as "malicious input".
 - **Fix:** `reject_nul_bytes` in `app/security.py`. It's an app-wide dependency like `csrf_protect`, so it covers every route, including future ones. It checks the path, every query parameter and every form field, and answers **400** `invalid_characters` with a clear message. Uploaded files are left to the CSV parser, which already rejects NUL with its own message.
 - **Tests:** `tests/test_input_guard.py`, written first and seen failing with the same `psycopg.DataError` as production: deck name, card text, search, login (no attempt recorded), the API JSON envelope, and Arabic, emoji and curly quotes still accepted.
-- **Verification after deploy:** rerun `scripts/attack_day.py`; row 9 must now answer 400.
+- **Verified after deploy (`316b08a`):** reran `scripts/attack_day.py` against production. Row 9 now answers **400** (the guard's message, no internals) and every other row still passes (exit code 0). The script's leak check was tightened in the process: it had flagged the word "NUL" in the new, friendly message as a leak.
 
 ## An extra layer we didn't build: Cloudflare
 Render's edge network (Cloudflare) blocks well-known attack strings like `' OR 1=1 --` before they reach Recall. That's welcome, but **Recall doesn't rely on it**: every row above was proven with requests that reached our own code (they carry Recall's `X-Request-ID`) and in the test suite, which runs without any edge.
