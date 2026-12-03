@@ -107,3 +107,10 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
   - Starlette spools uploads over 1 MB to a temp file on disk, which conflicts with §15. Fixed by raising the spool limit to the 2 MB body cap.
   - **An f-string SQL query in a test, for the third time.** This time the fix is structural: `test_no_string_sql.py` scans the whole codebase (and has a self-test proving it catches f-string and `+` SQL).
 - **Owner note:** with F8 and F9 done, every Must and Should feature is built. What remains is the real-model eval (P12, needs a key) and Week 4: deploy, attack day, quality pass, ops, docs.
+
+## P15 · Attack day on production
+- **Author:** Claude. Full report in `ATTACK_DAY.md`; the probes are in `scripts/attack_day.py`.
+- **Result:** all 12 rows of §15 hold on production; the two-user authorisation test passes in production (14 routes, all 404).
+- **Bug found:** a NUL byte in any form field or query parameter → `psycopg.DataError` → 500. Predicted from reading the code, confirmed live (error id `5b0f3543`, traceback in the Render logs), reproduced by new tests (red), then fixed with an app-wide `reject_nul_bytes` guard (green).
+- **Surprise:** Render's Cloudflare edge blocks the best-known SQL-injection strings before they reach the app. The SQL-injection row was therefore re-proven with variants that do reach Recall, verified by its `X-Request-ID`, so the result doesn't depend on that edge.
+- **My own mistakes, caught:** a Windows console encoding crash in the first run of the script; a test that followed a redirect it meant to inspect; `# fmt: skip` markers that hid long lines from the formatter.

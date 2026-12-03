@@ -32,7 +32,7 @@ from app.routes import (
     settings_routes,
     study,
 )
-from app.security import csrf_protect
+from app.security import csrf_protect, reject_nul_bytes
 from app.sessions import SESSION_COOKIE, SESSION_MAX_AGE_SECONDS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -77,7 +77,7 @@ def create_app() -> FastAPI:
         openapi_url=None,
         # Applied to EVERY route, so no POST handler can forget the CSRF check. It does
         # nothing for GET/HEAD requests.
-        dependencies=[Depends(csrf_protect)],
+        dependencies=[Depends(csrf_protect), Depends(reject_nul_bytes)],
     )
 
     # add_middleware wraps what is already there, so the LAST one added runs FIRST.

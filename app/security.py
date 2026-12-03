@@ -187,3 +187,28 @@ def require_api_user(
     if user is None:
         raise AppError(401, "not_authenticated", "Please log in again.")
     return user
+
+
+# ---- Input guard ------------------------------------------------------------------------------
+
+
+async def reject_nul_bytes(request: Request) -> None:
+    """App-wide dependency, found on attack day: refuse any request carrying a NUL byte.
+
+    PostgreSQL TEXT can't store "\x00", so a NUL in any form field or query parameter (a deck
+    name, a search, even a login email, which is written to login_attempts) used to crash the
+    request with a 500. Rejecting it once, here, covers every field, including future ones.
+    Uploaded files are not checked here: the CSV parser rejects NUL itself, with a row-level
+    message.
+    """
+    values: list[str] = [request.url.path, *request.query_params.values()]
+    if request.method in _UNSAFE_METHODS and request.headers.get("content-type", "").startswith(
+        _FORM_TYPES
+    ):
+        values += [v for v in (await request.form()).values() if isinstance(v, str)]
+    if any("\x00" in value for value in values):
+        raise AppError(
+            400,
+            "invalid_characters",
+            "Your input contains an invisible control character (NUL). Remove it and try again.",
+        )
