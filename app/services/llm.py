@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-import anthropic
+import httpx
 
 PROMPT_FILE = Path(__file__).resolve().parent.parent / "ai" / "prompt.txt"
 SYSTEM_PROMPT = PROMPT_FILE.read_text(encoding="utf-8")
 
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
 TIMEOUT_SECONDS = 30.0
 # Room for 20 cards at their maximum lengths plus the model's reasoning; a cap so one
 # request can never run up an unbounded bill.
@@ -23,7 +24,7 @@ STRICT_REMINDER = (
     'object {"cards": [{"front": "...", "back": "..."}]}: no prose, no code fences.'
 )
 
-# Structured outputs: the API constrains the reply to this JSON Schema. That makes bad
+# Structured outputs: a model that supports them is held to this JSON Schema. That makes bad
 # output much less likely, not impossible, so the generator still validates everything.
 CARDS_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -67,38 +68,53 @@ def notes_message(notes: str, strict: bool) -> str:
     return f"{message}\n\n{STRICT_REMINDER}" if strict else message
 
 
-class AnthropicLLM:
-    def __init__(self, api_key: str, model: str, client: Any = None) -> None:
+class OpenRouterLLM:
+    """OpenRouter's OpenAI-compatible chat API (D34). With a ":free" model, or the
+    "openrouter/free" router that picks one, a generation costs nothing."""
+
+    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None) -> None:
+        self.api_key = api_key
         self.model = model
-        # max_retries=0: the SDK would otherwise retry timeouts twice, stretching one
-        # generation to 90 s. We allow one call within 30 s, plus the single "invalid output"
-        # retry the spec asks for.
-        self.client = client or anthropic.Anthropic(
-            api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=0
-        )
+        # One call within 30 s and no automatic retries: the only retry is the single
+        # "invalid output" retry the spec asks for, made by the generator.
+        self.client = client or httpx.Client(timeout=TIMEOUT_SECONDS)
 
     def generate(self, notes: str, strict: bool) -> LLMResult:
+        payload = {
+            "model": self.model,
+            "max_tokens": MAX_OUTPUT_TOKENS,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": notes_message(notes, strict)},
+            ],
+            # Models that support structured outputs are held to the schema; others ignore
+            # it and rely on the prompt. Either way the generator validates the reply.
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "cards", "strict": True, "schema": CARDS_SCHEMA},
+            },
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}", "X-Title": "Recall"}
         try:
-            response = self.client.messages.create(
-                model=self.model,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": notes_message(notes, strict)}],
-                output_config={
-                    "effort": "low",  # a simple extraction task: don't pay for deep reasoning
-                    "format": {"type": "json_schema", "schema": CARDS_SCHEMA},
-                },
-            )
-        except anthropic.APIError as exc:  # connection, timeout and HTTP-status errors
+            response = self.client.post(API_URL, json=payload, headers=headers)
+            response.raise_for_status()  # bad key, rate limit (free models: per day), 5xx
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:  # network, timeout, status, non-JSON
             raise LLMUnavailable(type(exc).__name__) from exc
 
-        # A refusal, or a reply cut off at max_tokens, has no usable JSON: returning empty
-        # text makes the generator treat it as invalid output (and retry once).
+        # OpenRouter can answer 200 with an error object when the upstream provider fails.
+        if not isinstance(body, dict) or "error" in body or not body.get("choices"):
+            raise LLMUnavailable("ProviderError")
+
+        choice = body["choices"][0]
+        # A reply cut off at max_tokens, or blocked by a content filter, has no usable JSON:
+        # empty text makes the generator treat it as invalid output (and retry once).
         text = ""
-        if response.stop_reason not in ("refusal", "max_tokens"):
-            text = next((b.text for b in response.content if b.type == "text"), "")
+        if choice.get("finish_reason") not in ("length", "content_filter"):
+            text = (choice.get("message") or {}).get("content") or ""
+        usage = body.get("usage") or {}
         return LLMResult(
             text=text,
-            input_tokens=response.usage.input_tokens,
-            output_tokens=response.usage.output_tokens,
+            input_tokens=int(usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("completion_tokens") or 0),
         )
