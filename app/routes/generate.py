@@ -15,7 +15,7 @@ from app.repo import cards
 from app.routes.decks import owned_deck, redirect
 from app.security import require_user
 from app.services import generator
-from app.services.llm import AnthropicLLM, LLMClient
+from app.services.llm import LLMClient, OpenRouterLLM
 from app.sessions import flash
 from app.templating import render
 from app.validation import clean_card
@@ -23,7 +23,7 @@ from app.validation import clean_card
 router = APIRouter()
 
 _llm: LLMClient | None = (
-    AnthropicLLM(settings.llm_api_key, settings.llm_model) if settings.llm_api_key else None
+    OpenRouterLLM(settings.llm_api_key, settings.llm_model) if settings.llm_api_key else None
 )
 
 

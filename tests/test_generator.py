@@ -5,16 +5,14 @@ import html
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
-import anthropic
-import httpx2
+import httpx
 import pytest
 
 from app.main import app
 from app.routes.generate import get_llm
 from app.services.generator import clean_batch, notes_error, parse_cards
-from app.services.llm import AnthropicLLM, LLMResult, LLMUnavailable, notes_message
+from app.services.llm import LLMResult, LLMUnavailable, OpenRouterLLM, notes_message
 from tests.helpers import csrf_token, make_card, make_deck, register, user_id
 
 NOTES = (
@@ -388,52 +386,77 @@ def test_two_tabs_cannot_both_take_the_last_slot(test_db_url):
             cleanup.execute("DELETE FROM users WHERE id = %s", (uid,))
 
 
-# --- The real client wrapper (with a fake SDK object: no network) --------------------------------
+# --- The real client wrapper (with httpx's MockTransport: no network) ----------------------------
 
 
-def fake_sdk(response=None, error=None):
-    def create(**kwargs):
-        fake_sdk.kwargs = kwargs
+def fake_openrouter(*, status=200, body=None, error=None):
+    """An OpenRouterLLM whose HTTP client answers from here; the sent request is kept."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
         if error:
             raise error
-        return response
+        return httpx.Response(status, json=body)
 
-    return SimpleNamespace(messages=SimpleNamespace(create=create))
-
-
-def sdk_response(text, stop_reason="end_turn"):
-    return SimpleNamespace(
-        stop_reason=stop_reason,
-        content=[SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text=text)],
-        usage=SimpleNamespace(input_tokens=321, output_tokens=54),
-    )
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return OpenRouterLLM("key", "openrouter/free", client=client), sent
 
 
-def test_anthropic_wrapper_sends_schema_and_reads_usage():
-    llm = AnthropicLLM("key", "claude-haiku-5-5", client=fake_sdk(sdk_response(GOOD)))
+def chat_body(text, finish_reason="stop"):
+    return {
+        "choices": [
+            {"message": {"role": "assistant", "content": text}, "finish_reason": finish_reason}
+        ],
+        "usage": {"prompt_tokens": 321, "completion_tokens": 54},
+    }
+
+
+def test_openrouter_wrapper_sends_schema_and_reads_usage():
+    llm, sent = fake_openrouter(body=chat_body(GOOD))
     result = llm.generate(NOTES, strict=True)
     assert result == LLMResult(text=GOOD, input_tokens=321, output_tokens=54)
-    sent = fake_sdk.kwargs
-    assert sent["model"] == "claude-haiku-5-5"
-    assert sent["max_tokens"] == 8000
-    assert sent["output_config"]["format"]["type"] == "json_schema"
-    assert "<notes>" in sent["messages"][0]["content"]
-    assert "not valid JSON" in sent["messages"][0]["content"]  # the strict reminder
+    request = sent[0]
+    assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+    assert request.headers["Authorization"] == "Bearer key"
+    payload = json.loads(request.content)
+    assert payload["model"] == "openrouter/free"
+    assert payload["max_tokens"] == 8000
+    assert payload["response_format"]["type"] == "json_schema"
+    assert payload["messages"][0]["role"] == "system"
+    assert "<notes>" in payload["messages"][1]["content"]
+    assert "not valid JSON" in payload["messages"][1]["content"]  # the strict reminder
 
 
-@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
-def test_refusals_and_truncation_become_invalid_output(stop_reason):
-    llm = AnthropicLLM("key", "m", client=fake_sdk(sdk_response(GOOD, stop_reason)))
+@pytest.mark.parametrize("finish_reason", ["length", "content_filter"])
+def test_truncation_and_filtering_become_invalid_output(finish_reason):
+    llm, _ = fake_openrouter(body=chat_body(GOOD, finish_reason))
     assert llm.generate(NOTES, strict=False).text == ""
 
 
-def test_sdk_errors_become_llm_unavailable():
-    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
-    llm = AnthropicLLM(
-        "key", "m", client=fake_sdk(error=anthropic.APITimeoutError(request=request))
-    )
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"error": httpx.ReadTimeout("timed out")},
+        {"error": httpx.ConnectError("down")},
+        {"status": 401, "body": {"error": {"message": "bad key"}}},
+        {"status": 429, "body": {"error": {"message": "free-model daily limit"}}},
+        {"status": 502, "body": {"error": {"message": "upstream"}}},
+        {"status": 200, "body": {"error": {"message": "provider failed", "code": 502}}},
+        {"status": 200, "body": {"choices": []}},
+    ],
+)
+def test_provider_failures_become_llm_unavailable(kwargs):
+    llm, _ = fake_openrouter(**kwargs)
     with pytest.raises(LLMUnavailable):
         llm.generate(NOTES, strict=False)
+
+
+def test_missing_usage_counts_as_zero_tokens():
+    body = chat_body(GOOD)
+    del body["usage"]
+    llm, _ = fake_openrouter(body=body)
+    assert llm.generate(NOTES, strict=False).input_tokens == 0
 
 
 def test_a_second_tab_waits_while_the_first_holds_the_quota_lock(test_db_url):

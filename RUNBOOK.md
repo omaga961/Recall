@@ -71,7 +71,7 @@ Everything written since the **last backup**, because backups are manual. At the
 ## Other operations
 
 - **Rotate `SECRET_KEY`:** set a new value in Render (`python -c "import secrets; print(secrets.token_urlsafe(48))"`). Every session cookie becomes invalid, so **everyone is logged out**; no data is affected.
-- **Enable the AI generator:** set `LLM_API_KEY` in Render's environment. Without it, the generator answers "unavailable" and the rest of the app is unaffected.
+- **Enable the AI generator:** create a key at https://openrouter.ai/keys and set it as `LLM_API_KEY` in Render's environment (`LLM_MODEL` defaults to `openrouter/free`). If generations start failing with "unavailable" late in the day, the free tier's daily limit has been reached; it resets the next day. Without it, the generator answers "unavailable" and the rest of the app is unaffected.
 - **Re-check security:** `python scripts/attack_day.py https://recall-w3k7.onrender.com` (two throwaway accounts that delete themselves).
 - **Deploys:** every merge to `main` deploys by itself (Render ↔ GitHub, connected 2026-12-03); only CI-green code can reach `main`.
 
