@@ -123,7 +123,7 @@ Check every package name on PyPI before installing it (workbook rule 6). Look up
 | `TEST_DATABASE_URL` | `…/recall_test` | Tests abort if it equals `DATABASE_URL` |
 | `SECRET_KEY` | `change-me` | The app **refuses to start** in production if it equals `change-me` or is < 48 chars |
 | `LLM_API_KEY` | empty | Empty → the generator answers 503 (graceful) |
-| `LLM_MODEL` | `claude-haiku-5-5` | Small, cheap tier; configurable |
+| `LLM_MODEL` | `openrouter/free` | An OpenRouter model ID (DECISIONS D-LLM-2): the free router, or any ID ending in `:free`. A bare Anthropic name such as `claude-haiku-5-5` is rejected with HTTP 400 |
 | `AI_DAILY_QUOTA` | `10` | |
 | `LOG_LEVEL` | `INFO` | |
 
