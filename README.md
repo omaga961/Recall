@@ -56,7 +56,7 @@ flowchart LR
   end
   RP -- "psycopg 3 pool<br/>pooled, sslmode=require" --> N[("Neon Postgres 18")]
   S -- "httpx · 3 s" --> DA["dictionaryapi.dev"]
-  S -- "Anthropic SDK · 30 s" --> L["claude-haiku-5-5"]
+  S -- "httpx · 30 s" --> L["OpenRouter<br/>openrouter/free"]
 ```
 
 - **Stack:** Python 3.14 · FastAPI · Jinja2 · vanilla JS · PostgreSQL 18 via psycopg 3 (**no ORM**, hand-written SQL) · Argon2id · Docker · GitHub Actions · Render + Neon.
@@ -79,7 +79,7 @@ APP_ENV=development DEMO_PASSWORD=choose-one python scripts/seed.py   # optional
 uvicorn app.main:app --reload      # http://127.0.0.1:8000
 ```
 
-Set `LLM_API_KEY` in `.env` to enable the AI generator; without it the generator shows its "unavailable" message and everything else works.
+Set `LLM_API_KEY` to an [OpenRouter](https://openrouter.ai/keys) key in `.env` to enable the AI generator (the default `LLM_MODEL=openrouter/free` uses free models only); without it the generator shows its "unavailable" message and everything else works.
 
 ## Tests
 
@@ -104,7 +104,7 @@ CI runs all of this on every push and PR, plus migrations and `pip-audit`, with 
 
 ## Cost per AI generation
 
-Model **`claude-haiku-5-5`** ($0.10 / $0.50 per million input / output tokens). **Estimated** at about 1,600 input and 1,500 output tokens per generation, that's **≈ $0.001 per generation**, or about **$80/month for 1,000 users × 3 generations a day**. Every generation's real token counts are stored in `ai_generations`. **The measured figure comes from the 20-case eval (EVALS.md), which runs once an API key is set** (pending).
+**$0.** The generator goes through [OpenRouter](https://openrouter.ai) with `LLM_MODEL=openrouter/free`, a router that only picks free models (D-LLM-2). The price is a different limit: OpenRouter allows about **50 free requests a day per account** (1,000 a day once $10 of credit has been bought, still not spent) and about 20 a minute. With 10 generations per user per day, the free tier covers a handful of active users, not 1,000. Past that, set `LLM_MODEL` to a paid model; a small one costs ≈ $0.001 per generation (about 1,600 input + 1,500 output tokens), so ≈ **$80/month for 1,000 users × 3 a day**. Every generation's real token counts are stored in `ai_generations`, and the 20-case eval (EVALS.md) runs once a key is set (pending).
 
 ## Known limitations ("what it can't do yet")
 

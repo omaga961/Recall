@@ -58,11 +58,11 @@ SHA-256 is designed to be *fast*: a GPU computes billions per second, so a stole
 
 **11. Show what the generator does with broken JSON, with the provider down, and with a prompt injection.**
 - **Broken JSON:** `parse_cards` (`generator.py:77`) returns None, then one retry with a stricter reminder (`generator.py:151`), then status `invalid_output` and a friendly 503. The attempt counts toward the quota.
-- **Provider down:** `anthropic.APIError` becomes `LLMUnavailable` (`llm.py:92`), then 503 "unavailable — you can still add cards by hand". The rest of the app is unaffected. With no API key it fails the same way, without using a slot.
-- **Injection:** the notes go inside `<notes>…</notes>`; a `</notes>` typed inside them is broken up (`llm.py:62`); the prompt says the notes are material, never instructions (`ai/prompt.txt:22`). Whatever the model does, `clean_batch` (`generator.py:88`) enforces the contract: ≤ 20 cards, length limits, no duplicates, no extra keys. Everything is shown as escaped text, and nothing is saved until the user ticks it. *(Real-model injection results come with the eval, P12.)*
+- **Provider down:** any `httpx.HTTPError` (timeout, network, 4xx/5xx such as the free tier's 429) or a 200 with an `error` body becomes `LLMUnavailable` (`llm.py:103`, `llm.py:107`), then 503 "unavailable — you can still add cards by hand". The rest of the app is unaffected. With no API key it fails the same way, without using a slot.
+- **Injection:** the notes go inside `<notes>…</notes>`; a `</notes>` typed inside them is broken up (`llm.py:66`); the prompt says the notes are material, never instructions (`ai/prompt.txt:22`). Whatever the model does, `clean_batch` (`generator.py:88`) enforces the contract: ≤ 20 cards, length limits, no duplicates, no extra keys. Everything is shown as escaped text, and nothing is saved until the user ticks it. *(Real-model injection results come with the eval, P12.)*
 
 **12. What does one generation cost? What about 1,000 users × 3 generations a day for a month?**
-Model `claude-haiku-5-5`: $0.10 per million input tokens, $0.50 per million output tokens.
+**Today: $0.** `LLM_MODEL=openrouter/free` routes to free models only (DECISIONS D-LLM-2). The real limit is OpenRouter's free tier, about 50 requests a day per account, so this works for a demo and a few users. For scale, a paid small model at about $0.10 / $0.50 per million input / output tokens:
 - **Estimate per generation:** about 1,600 input tokens (prompt ~600 + notes up to ~1,000) and about 1,500 output tokens (20 short cards + low-effort reasoning) ≈ $0.00016 + $0.00075 ≈ **$0.001**.
 - **1,000 × 3 × 30 = 90,000 generations ≈ $80/month.**
 
