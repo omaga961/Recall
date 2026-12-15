@@ -452,6 +452,47 @@ def test_provider_failures_become_llm_unavailable(kwargs):
         llm.generate(NOTES, strict=False)
 
 
+def failure_log(caplog, **kwargs) -> str:
+    llm, _ = fake_openrouter(**kwargs)
+    with caplog.at_level(logging.DEBUG), pytest.raises(LLMUnavailable):
+        llm.generate(NOTES, strict=False)
+    # Only the app's own records: httpx logs a request line of its own.
+    return "\n".join(r.getMessage() for r in caplog.records if r.name == "recall.ai")
+
+
+@pytest.mark.parametrize("status", [400, 200])
+def test_provider_error_message_is_logged(caplog, status):
+    # A 400 from OpenRouter (bad model ID, unsupported parameter) was undiagnosable from
+    # production logs until its message was kept.
+    body = {"error": {"message": "x/y is not a valid model ID", "code": 400}}
+    text = failure_log(caplog, status=status, body=body)
+    assert f"status={status} error=x/y is not a valid model ID" in text
+
+
+def test_logged_provider_error_is_one_capped_line_without_the_request(caplog):
+    message = "line one\nforged: entry " + "z" * 500
+    text = failure_log(caplog, status=400, body={"error": {"message": message}})
+    assert "\n" not in text  # one record, one line
+    logged = text.split("error=", 1)[1]
+    assert logged.startswith("line one forged: entry")
+    assert len(logged) == 200
+    # Only the provider's message is logged: not the key, nor the notes that were sent.
+    assert "Bearer" not in text and "Glycolysis" not in text
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"status": 502, "body": None}, "status=502 error=(no JSON body)"),
+        ({"status": 503, "body": {}}, "status=503 error=(no error message)"),
+        ({"status": 500, "body": {"error": "flat string"}}, "status=500 error=(no error message)"),
+        ({"error": httpx.ReadTimeout("timed out")}, "reason=ReadTimeout"),
+    ],
+)
+def test_failures_without_a_message_still_log_a_reason(caplog, kwargs, expected):
+    assert expected in failure_log(caplog, **kwargs)
+
+
 def test_missing_usage_counts_as_zero_tokens():
     body = chat_body(GOOD)
     del body["usage"]
