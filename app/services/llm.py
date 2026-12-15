@@ -4,11 +4,18 @@ Everything else depends on the small LLMClient interface, so tests swap in a fak
 returns canned strings (including broken ones) and the real API is never called in CI.
 """
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
+
+log = logging.getLogger("recall.ai")
+
+# Enough of the provider's error message to say why ("... is not a valid model ID"), too
+# little to carry a meaningful slice of the user's notes if a provider ever echoed them.
+ERROR_MESSAGE_MAX = 200
 
 PROMPT_FILE = Path(__file__).resolve().parent.parent / "ai" / "prompt.txt"
 SYSTEM_PROMPT = PROMPT_FILE.read_text(encoding="utf-8")
@@ -56,6 +63,22 @@ class LLMUnavailable(Exception):
     "no answer", as opposed to "a bad answer"."""
 
 
+def provider_error(response: httpx.Response) -> str:
+    """The provider's own reason for a failure: OpenRouter's {"error": {"message": ...}}.
+
+    Only error.message is read: never the raw body, the request, the key or the notes."""
+    try:
+        body = response.json()
+    except ValueError:  # e.g. an HTML error page from a proxy
+        return "(no JSON body)"
+    error = body.get("error") if isinstance(body, dict) else None
+    message = error.get("message") if isinstance(error, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        return "(no error message)"
+    # One line, so a multi-line message can't forge extra log entries; capped in length.
+    return " ".join(message.split())[:ERROR_MESSAGE_MAX]
+
+
 class LLMClient(Protocol):
     def generate(self, notes: str, strict: bool) -> LLMResult: ...
 
@@ -97,13 +120,29 @@ class OpenRouterLLM:
         headers = {"Authorization": f"Bearer {self.api_key}", "X-Title": "Recall"}
         try:
             response = self.client.post(API_URL, json=payload, headers=headers)
-            response.raise_for_status()  # bad key, rate limit (free models: per day), 5xx
-            body = response.json()
-        except (httpx.HTTPError, ValueError) as exc:  # network, timeout, status, non-JSON
+        except httpx.HTTPError as exc:  # network failure, timeout
+            log.warning("llm_unavailable reason=%s", type(exc).__name__)
             raise LLMUnavailable(type(exc).__name__) from exc
+
+        # Bad request or model ID, bad key, rate limit (free models: per day), 5xx. Without
+        # the provider's own message a 400 can't be diagnosed from the logs.
+        if response.is_error:
+            log.warning(
+                "llm_unavailable status=%d error=%s", response.status_code, provider_error(response)
+            )
+            raise LLMUnavailable(f"HTTP {response.status_code}")
+
+        try:
+            body = response.json()
+        except ValueError as exc:  # a 200 that isn't JSON
+            log.warning("llm_unavailable status=%d error=(no JSON body)", response.status_code)
+            raise LLMUnavailable("ValueError") from exc
 
         # OpenRouter can answer 200 with an error object when the upstream provider fails.
         if not isinstance(body, dict) or "error" in body or not body.get("choices"):
+            log.warning(
+                "llm_unavailable status=%d error=%s", response.status_code, provider_error(response)
+            )
             raise LLMUnavailable("ProviderError")
 
         choice = body["choices"][0]
