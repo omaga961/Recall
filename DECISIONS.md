@@ -113,6 +113,15 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Refusal or truncation** (`stop_reason` `refusal` / `max_tokens`) → treated as invalid output.
 - **Prompt injection:** the notes sit inside `<notes>…</notes>`. A `</notes>` typed inside the notes is broken up so it can't close the block early, and the system prompt says everything inside is material, never instructions. Whatever the model does, the contract caps the result at 20 validated cards, shown as escaped text. The real-model injection cases run in the eval (P12), and their results are recorded in `EVALS.md`.
 
+## D-LLM-2 · Switch to OpenRouter's free models (owner decision, 2026-12-09)
+- **Why:** the owner wants the generator to cost nothing. OpenRouter offers free models behind one OpenAI-compatible API, so this was a change inside `app/services/llm.py`, as the wrapper was designed for.
+- **Model:** `LLM_MODEL=openrouter/free` by default: OpenRouter's router that picks among the free models available at that moment. Free models come and go, so a router is more durable than a pinned name; any model id ending in `:free` can be pinned instead, with no code change.
+- **Client:** a plain `httpx` POST to `/api/v1/chat/completions` (the `anthropic` SDK and five packages only it needed were removed). 30 s timeout, no automatic retries, same as before.
+- **Structured outputs:** sent as `response_format: json_schema` (strict). A free model that doesn't support it ignores it and relies on the prompt; the generator validates every reply anyway (D19, D20). Not forcing `require_parameters` keeps more free models eligible.
+- **Failures → `LLMUnavailable`:** timeouts, network errors, any 4xx/5xx (401 bad key, 429 free-tier daily limit, 502 upstream) and a 200 that carries an `error` object or no choices. `finish_reason` `length` / `content_filter` → invalid output, as `max_tokens` / `refusal` were.
+- **Trade-offs:** free models are rate-limited (about 50 requests a day per account, 20 a minute) and generally weaker than a paid small model, so more replies may fail validation and use the one retry. Free models' providers may also log prompts; the notes are study material, and the app's own logs still never contain them. The quota (10 a day per user, counting every attempt) is unchanged.
+- **Supersedes** the model, `output_config`, effort and stop-reason details of D-LLM above; the 30 s timeout, `max_tokens` 8,000 and the prompt-injection defences still hold.
+
 ## D2 (implementation) · The quota, race-free
 - In one short transaction: lock the user's row (`SELECT … FOR UPDATE`) → count this user's `ai_generations` inside their **local** day (`local_day_bounds_utc`) → refuse with 429 at the quota → insert a row with status `error` → **commit**, then call the model. That row is updated to `ok` / `invalid_output` and committed again with the token counts.
 - **Proof:** an interleaved two-connection test shows a second tab blocks while the first holds the lock; a sequential test shows the second tab is refused once the first has taken the last slot.
@@ -157,3 +166,14 @@ Each entry records the options considered and why one was chosen. Numbering foll
 - **Neon:** backups use the direct (non-pooled) endpoint, because `pg_dump` needs a real session.
 - **Drill:** 59.9 s from "need to restore" to "logged in on the restored copy"; 95.2 s including the backup (RUNBOOK.md).
 - **Known gap:** backups are manual, so the data at risk is "everything since the last backup". A scheduled job is in IDEAS.md.
+
+## D-DATE · `due_on` is a DATE, not a TIMESTAMPTZ
+- **Options:** (a) `due_on TIMESTAMPTZ`, an exact moment; (b) `due_on DATE`, the user's local calendar day.
+- **Decision:** (b).
+- **Why:** cards are due on a *day*, not at a minute. A card due "tomorrow" should be available from the moment the user's local tomorrow starts, wherever they live. With a DATE, the queue is one comparison, `due_on <= user's today`, where "today" comes from `clock.user_today(tz, now)`. With a timestamp, every query would need "end of the user's local day, converted to UTC", which is easy to get wrong around DST. Every *moment* (`reviewed_at`, `created_at`) is still a TIMESTAMPTZ in UTC. Only the due *day* is a date.
+- **When it would be wrong:** scheduling shorter than a day (e.g. "show again in 10 minutes"), which SM-2 doesn't need. Also, after a user changes time zone, existing due dates stay in their old calendar: at most a day's shift, which we accept.
+
+## D-CI-PROOF · A failing test turns CI red and blocks the merge (spec §20)
+- **Done 2026-12-03:** branch `ci-proof-failing-test` added `assert 1 + 1 == 3` and opened PR #19.
+- **Result:** both runs failed (`FAILED tests/test_ci_proof.py::test_this_fails_on_purpose`, "1 failed, 459 passed"), and GitHub reported the PR's merge state as **`BLOCKED`** (`gh pr view 19 --json mergeStateStatus`), because the required `test` check failed under branch protection.
+- **Evidence:** `docs/screenshots/ci-red-run.png` (the red ✗ run) and `docs/screenshots/ci-red-pr.png` (the PR with its failed commit). GitHub shows the "Merging is blocked" box only to signed-in maintainers. The PR was closed unmerged and the branch deleted.

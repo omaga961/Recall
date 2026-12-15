@@ -126,3 +126,10 @@ Every AI-written change or AI review: what was kept or rejected, and why (spec �
 - **Drill on production:** backup 35.3 s; second Neon database + restore 30.5 s; app up and demo login 29.4 s. **59.9 s restore-to-login, 95.2 s in total.** The restored copy matched production row for row. The drill database was deleted afterwards.
 - **Bugs in my own script, caught in the local rehearsal before production:** the "never write inside the repo" guard compared `C:/…` (from git) with `/c/…` (from the shell) and never triggered. It left an empty `.dump.partial` in a git-ignored `backups/` folder. Fixed by normalising both paths. A failing dump now deletes its partial file, and `*.dump.partial` is ignored everywhere.
 - **Honest limits:** backups are manual (the data at risk is everything since the last one); scheduling is in IDEAS.md.
+
+## P18 · Final documentation and defence preparation
+- **Author:** Claude.
+- **Added:** README (problem, screenshots, architecture diagram, setup, tests and coverage gaps, cost estimate, known limitations); DEFENCE.md (all 20 §25 questions answered with file:line); ACCEPTANCE.md (§24 item by item); WORKFLOW.md (delegate-or-write rules learned); EVALS.md (status: pending a key); DECISIONS for `due_on` DATE vs TIMESTAMPTZ and the CI red-✗ proof (PR #19, `mergeStateStatus: BLOCKED`).
+- **Checked rather than assumed:** the README's counts (30 decision entries, not "35+"; over 60 planted bugs per REVIEW_LOG) and every file:line in DEFENCE.md, read from the code.
+- **Honest gaps, listed in ACCEPTANCE.md:** the real-model eval (needs an API key); the real-phone check; the demo video; the defence itself. Those are the owner's.
+- **Avoided:** "proving" the merge block by actually trying to merge the failing PR. If protection had been off, that would have put a failing test on `main`. GitHub's reported merge state is the proof.

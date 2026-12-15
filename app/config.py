@@ -58,7 +58,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         ),
         secret_key=env.get("SECRET_KEY", INSECURE_SECRET_KEY),
         llm_api_key=env.get("LLM_API_KEY", ""),
-        llm_model=env.get("LLM_MODEL", "claude-haiku-5-5"),
+        llm_model=env.get("LLM_MODEL", "openrouter/free"),
         ai_daily_quota=_int(env, "AI_DAILY_QUOTA", 10),
         log_level=env.get("LOG_LEVEL", "INFO").upper(),
     )

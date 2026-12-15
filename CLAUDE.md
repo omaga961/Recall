@@ -32,8 +32,17 @@ ruff check . && ruff format --check .
 The spec reserves the scheduler, the clock/streak logic and the migration runner for hand-writing. **The project owner overrode this on 2026-12-01** (DECISIONS.md D1): Claude writes those too. Because a human must still defend every line, comment *why* on every non-obvious line in `scheduler.py`, `clock.py`, `migrate.py` and `security.py`, and keep the scheduler, clock and CSV parser test-first.
 
 ## Infrastructure
-- GitHub `omaga961/Recall` (public). Neon project `winter-breeze-90803204`, database `recall` (PG 18). Render workspace "My Workspace".
-- `pg_dump`/`psql` are not installed locally: use `docker run --rm postgres:18 ...`.
+- GitHub `omaga961/Recall` (public). `main` is protected: PRs only, and the `test` check must pass.
+- **Production:** https://recall-w3k7.onrender.com. Render web service `srv-dc8ramm1egvs73dar33g` (Docker, free, Ohio) **auto-deploys every merge to `main`**. Neon project `winter-breeze-90803204`, database `recall` (PG 18): the app uses the pooled URL, backups the direct one.
+- Merges and anything touching production happen only with the owner's explicit approval.
+- `pg_dump`/`psql` are not installed locally: use `docker run --rm postgres:18 ...` (the backup scripts do).
+
+## Operational scripts
+- `scripts/seed.py`: demo account (requires `APP_ENV=development` and `DEMO_PASSWORD`).
+- `scripts/backup.sh` / `scripts/restore.sh`: see RUNBOOK.md.
+- `scripts/attack_day.py <url>`: every §15 security row against a live URL.
+- `scripts/ui_check.py`: real-browser checks (Playwright + axe-core; `pip install -r requirements-ui.txt`).
+- `scripts/contrast_check.py`: WCAG contrast (also runs in CI).
 
 ## Layout
 `app/` (config, main, db, migrate, clock, scheduler, security, repo/, services/, routes/, templates/, static/) · `migrations/` · `tests/` · `evals/` · `scripts/`. See IMPLEMENTATION_PLAN.md §4.
